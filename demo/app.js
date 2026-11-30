@@ -6084,6 +6084,62 @@ function watchDeptFolders(dept) {
   const list = Array.isArray(dept.folders) ? dept.folders : (dept.folder ? [dept.folder] : []);
   return [...new Set(list.map((x) => String(x || '').trim()).filter(Boolean))];
 }
+function watchFolderLeafPaths(nodes, parent) {
+  return (nodes || []).flatMap((node) => {
+    const path = parent ? parent + '/' + node.name : node.name;
+    return node.children && node.children.length
+      ? watchFolderLeafPaths(node.children, path)
+      : [path];
+  });
+}
+function watchFolderSelectionTargets(folder) {
+  const key = watchFolderKey(folder);
+  const find = (nodes, parent) => {
+    for (const node of nodes || []) {
+      const path = parent ? parent + '/' + node.name : node.name;
+      if (watchFolderKey(path) === key) {
+        return node.children && node.children.length
+          ? watchFolderLeafPaths(node.children, path)
+          : [path];
+      }
+      const child = find(node.children, path);
+      if (child) return child;
+    }
+    return null;
+  };
+  return find(watchBusinessFolderTree(), '') || [String(folder || '').trim()];
+}
+function watchDeptEffectiveFolders(dept) {
+  return [...new Set(watchDeptFolders(dept).flatMap(watchFolderSelectionTargets).map(watchFolderKey).filter(Boolean))];
+}
+function watchFolderSelectionToggle(folders, folder, checked, usedFolders = []) {
+  const set = new Set(folders || []);
+  const key = watchFolderKey(folder);
+  const targets = watchFolderSelectionTargets(folder);
+  const isBranch = targets.length !== 1 || watchFolderKey(targets[0]) !== key;
+  const used = new Set((usedFolders || []).flatMap(watchFolderSelectionTargets).map(watchFolderKey));
+  if (checked) {
+    const available = targets.filter((target) => !used.has(watchFolderKey(target)));
+    if (isBranch) [...set].filter((entry) => watchFolderRelation(entry, folder)).forEach((entry) => set.delete(entry));
+    if (isBranch && available.length === targets.length) set.add(folder);
+    else available.forEach((target) => set.add(target));
+    return { folders: [...set], skipped: targets.length - available.length };
+  }
+  if (isBranch) {
+    [...set].filter((entry) => watchFolderRelation(entry, folder)).forEach((entry) => set.delete(entry));
+  } else {
+    const ancestors = [...set].filter((entry) => key.startsWith(watchFolderKey(entry) + '/'));
+    if (ancestors.length) {
+      ancestors.forEach((ancestor) => {
+        set.delete(ancestor);
+        watchFolderSelectionTargets(ancestor)
+          .filter((target) => watchFolderKey(target) !== key && !used.has(watchFolderKey(target)))
+          .forEach((target) => set.add(target));
+      });
+    } else set.delete(folder);
+  }
+  return { folders: [...set], skipped: 0 };
+}
 function watchFolderRelation(a, b) {
   const A = watchFolderKey(a), B = watchFolderKey(b);
   if (!A || !B) return false;
@@ -6148,7 +6204,14 @@ function watchValidateSettings() {
   if(!source)return '監視フォルダーを入力してください';
   if(!target)return '処理後フォルダーを入力してください';
   if(source===target||source.startsWith(target+'/')||target.startsWith(source+'/'))return '監視フォルダーと処理後フォルダーは別の階層に設定してください';
-  const depts=ensureWatchDepartments().filter(d=>d.on&&watchDeptFolders(d).length),usedExact=new Set();
+  const configured=ensureWatchDepartments().filter(d=>watchDeptFolders(d).length);
+  for (let i = 0; i < configured.length; i++) {
+    const folders = new Set(watchDeptEffectiveFolders(configured[i]));
+    if (configured.slice(i + 1).some((dept) => watchDeptEffectiveFolders(dept).some((folder) => folders.has(folder)))) {
+      return '同じフォルダーが複数の業務シーンに重複して設定されています';
+    }
+  }
+  const depts=configured.filter(d=>d.on),usedExact=new Set();
   if(!depts.length)return '';
   for(const d of depts){
     const sc=byId(BIZ_SCENES,(d.sceneIds||[])[0]);
@@ -6187,19 +6250,25 @@ function watchResolveFile(relativePath, aiCategoryId) {
 
 function renderWatchFolderTreeMulti(nodes, parent, selected, depth, deptId, sceneId, usedFolders) {
   const expanded = state.watchFolderExpanded || {};
+  const selectedKeys = new Set((selected || []).map(watchFolderKey));
+  const usedKeys = new Set((usedFolders || []).map(watchFolderKey));
+  const isSelected = (path) => selectedKeys.has(watchFolderKey(path))
+    || [...selectedKeys].some((selectedKey) => watchFolderKey(path).startsWith(selectedKey + '/'));
   return (nodes || []).map((n) => {
     const path = parent ? parent + '/' + n.name : n.name;
     const hasKids = !!(n.children && n.children.length);
     const open = hasKids && expanded[path] !== false;
-    const on = (selected || []).includes(path);
-    const otherExact = (usedFolders || []).some((u) => watchFolderKey(u) === watchFolderKey(path));
-    const inherited = (selected || []).some((s) => watchFolderKey(path).startsWith(watchFolderKey(s) + '/'));
-    const isUsed = inherited || (!on && otherExact);
+    const targets = hasKids ? watchFolderLeafPaths(n.children, path) : [path];
+    const selectedCount = targets.filter(isSelected).length;
+    const on = targets.length > 0 && selectedCount === targets.length;
+    const indeterminate = selectedCount > 0 && selectedCount < targets.length;
+    const isUsed = hasKids
+      ? !targets.some((target) => isSelected(target) || !usedKeys.has(watchFolderKey(target)))
+      : !isSelected(path) && usedKeys.has(watchFolderKey(path));
     const caret = hasKids
       ? `<button type="button" class="watch-folder-caret" data-wdept-folder-toggle="${esc(path)}" aria-label="${open ? '折りたたむ' : '展開'}">${open ? '▾' : '▸'}</button>`
       : '<span class="watch-folder-caret is-leaf" aria-hidden="true"></span>';
-    const title=inherited?path+'（親フォルダの選択に含まれます）':path;
-    const row = `<div class="watch-folder-tree-row${isUsed ? ' is-disabled' : ''}" style="padding-left:${depth * 14}px">${caret}<label class="watch-folder-opt${isUsed ? ' is-disabled' : ''}"><input type="checkbox" data-wdept-folder-opt="${deptId}" data-scene-id="${sceneId}" value="${esc(path)}" ${on || inherited ? 'checked' : ''} ${isUsed ? 'disabled' : ''}/><span title="${esc(title)}">${esc(n.name)}</span></label></div>`;
+    const row = `<div class="watch-folder-tree-row${isUsed ? ' is-disabled' : ''}" style="padding-left:${depth * 14}px">${caret}<label class="watch-folder-opt${isUsed ? ' is-disabled' : ''}"><input type="checkbox" data-wdept-folder-opt="${deptId}" data-scene-id="${sceneId}" value="${esc(path)}" ${on ? 'checked' : ''} data-indeterminate="${indeterminate ? 'true' : 'false'}" ${isUsed ? 'disabled' : ''}/><span title="${esc(path)}">${esc(n.name)}</span></label></div>`;
     return row + (open ? renderWatchFolderTreeMulti(n.children, path, selected, depth + 1, deptId, sceneId, usedFolders) : '');
   }).join('');
 }
@@ -6214,7 +6283,7 @@ function renderWatch() {
     const folders=watchDeptFolders(d);
     const sceneDeptRows=watchSceneDeptRows(sc).filter((r) => r.depth===0);
     const types=watchDeptCategories(d);
-    const usedFolders=depts.filter(o=>o.id!==d.id).flatMap(o=>watchDeptFolders(o));
+    const usedFolders=depts.filter(o=>o.id!==d.id).flatMap(watchDeptEffectiveFolders);
     const folderMenu=state.watchFolderMenu===d.id?`<div class="watch-folder-menu watch-folder-multi-menu" role="listbox" aria-multiselectable="true">${renderWatchFolderTreeMulti(folderTree,'',folders,0,d.id,sc.id,usedFolders)}</div>`:'';
     const typeTitle=esc(types.map((type) => type.name).join('\n'));
     const orgTitle=esc(sceneDeptRows.map((row) => row.name).join('\n'));
@@ -6336,24 +6405,23 @@ function bindWatchDepartments() {
     state.watchFolderExpanded[path]=state.watchFolderExpanded[path]===false;
     render();
   });
-  document.querySelectorAll('[data-wdept-folder-opt]').forEach((cb)=>cb.onchange=()=>{
+  document.querySelectorAll('[data-wdept-folder-opt]').forEach((cb)=>{
+    cb.indeterminate=cb.dataset.indeterminate==='true';
+    cb.onchange=()=>{
     const id=cb.dataset.wdeptFolderOpt, sid=cb.dataset.sceneId;
     let d=get(id);
     if(!d){ d={id,sceneIds:sid?[sid]:[],folder:'',folders:[],groupId:'',on:true}; WATCH.departments.push(d); }
-    const set=new Set(watchDeptFolders(d));
-    if(cb.checked){
-      const others=WATCH.departments.filter((x)=>x.id!==id).flatMap((x)=>watchDeptFolders(x));
-      if(others.some((f)=>watchFolderKey(f)===watchFolderKey(cb.value)) || [...set].some((f)=>watchFolderKey(cb.value).startsWith(watchFolderKey(f)+'/'))){ cb.checked=false; toast('同じフォルダーまたは同一シーン内の親子フォルダーは選択できません','error'); render(); return; }
-      for (const folder of set) {
-        if (watchFolderKey(folder).startsWith(watchFolderKey(cb.value)+'/')) set.delete(folder);
-      }
-      set.add(cb.value);
-    } else set.delete(cb.value);
-    watchSetFolders(d, [...set]);
+    const targets=watchFolderSelectionTargets(cb.value);
+    const used=WATCH.departments.filter((x)=>x.id!==id).flatMap(watchDeptFolders);
+    const result=watchFolderSelectionToggle(watchDeptFolders(d),cb.value,cb.checked,used);
+    if(cb.checked&&result.skipped===targets.length){ cb.checked=false; toast('このフォルダーは他の業務シーンで使用中です','error'); render(); return; }
+    if(result.skipped)toast('他の業務シーンで使用中のフォルダーは選択されませんでした','error');
+    watchSetFolders(d,result.folders);
     if(!d.folders.length) WATCH.departments=WATCH.departments.filter((x)=>x!==d);
     else watchDeptSync(d);
     state.watchFolderMenu=id;
     render();
+    };
   });
   document.querySelectorAll('[data-wdept-folder-del]').forEach((b)=>b.onclick=(e)=>{
     e.stopPropagation();

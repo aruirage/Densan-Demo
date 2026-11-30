@@ -2051,27 +2051,69 @@ test('automatic upload shows descendants as selected when their parent is select
   const run = watchApp();
   run('ensureWatchDepartments(); WATCH.departments=[{id:"wd-dup",sceneIds:["cls-zeimu"],folders:["税務関係"],on:true}]; state.watchFolderMenu="wd-dup"; render=()=>{};');
   const html = run('renderWatch()');
-  assert.match(html, /value="税務関係\/個人住民税申告"[^>]*checked[^>]*disabled/);
+  assert.match(html, /value="税務関係\/個人住民税申告"[^>]*checked/);
+  assert.doesNotMatch(html, /value="税務関係\/個人住民税申告"[^>]*disabled/);
+  assert.ok(run('WATCH.departments[0].folders.includes("税務関係")'));
+  assert.ok(run('!WATCH.departments[0].folders.includes("税務関係/個人住民税申告")'));
   assert.equal(run("watchFolderRelation('税務関係','税務関係/個人住民税申告')"), true);
   assert.equal(run("watchFolderRelation('税務関係','住民異動窓口')"), false);
 });
 
-test('automatic upload allows parent folder in another scene when a child is already used', () => {
+test('automatic upload allows a selected parent descendant to be removed independently', () => {
   const run = watchApp();
-  run('ensureWatchDepartments(); WATCH.departments=[{id:"wd-a",sceneIds:["cls-zeimu"],folders:["税務関係/個人住民税申告"],on:true},{id:"wd-b",sceneIds:["cls-hoiku"],folders:["税務関係"],on:true}]; state.watchFolderMenu="wd-b"; render=()=>{};');
-  assert.equal(run('watchValidateSettings()'), '');
-  const html = run('renderWatch()');
-  assert.match(html, /data-wdept-folder-opt="wd-b"[^>]*value="税務関係"[^>]*>(?![^<]*<\/label>[\s\S]*disabled)/);
-  assert.match(html, /value="税務関係\/個人住民税申告"[^>]*checked[^>]*disabled/);
+  const result = JSON.parse(run('JSON.stringify(watchFolderSelectionToggle(["税務関係"],"税務関係/個人住民税申告",false,[]))'));
+  assert.equal(result.folders.includes('税務関係'), false);
+  assert.equal(result.folders.includes('税務関係/個人住民税申告'), false);
+  assert.equal(result.folders.includes('税務関係/特別徴収'), true);
 });
 
-test('automatic upload keeps an empty parent selectable when children are used elsewhere', () => {
+test('automatic upload parent checkbox selects descendants and keeps child cancellation', () => {
+  const run = watchApp();
+  const folders = JSON.parse(run(`
+    ensureWatchDepartments();
+    WATCH.departments=[{id:"wd-parent",sceneIds:["cls-jyumin"],folders:[],on:true}];
+    const checkbox={dataset:{wdeptFolderOpt:"wd-parent",sceneId:"cls-jyumin",indeterminate:"false"},value:"住民異動関係",checked:true};
+    document={querySelectorAll:(selector)=>selector==="[data-wdept-folder-opt]"?[checkbox]:[],querySelector(){return null},addEventListener(){},_watchSceneOutside:true,_watchDeptOutside:true,_watchFolderOutside:true};
+    render=()=>{};
+    bindWatchDepartments();
+    checkbox.onchange();
+    checkbox.value="住民異動関係/10_A団体_住民異動届";
+    checkbox.checked=false;
+    checkbox.onchange();
+    JSON.stringify(WATCH.departments[0].folders);
+  `));
+  assert.deepEqual(folders, ['住民異動関係/20_B団体_住民異動届']);
+});
+
+test('automatic upload save validation prevents one folder being assigned to two business scenes', () => {
+  const run = watchApp();
+  run('ensureWatchDepartments(); WATCH.departments=[{id:"wd-a",sceneIds:["cls-zeimu"],folders:["税務関係/個人住民税申告"],on:false},{id:"wd-b",sceneIds:["cls-hoiku"],folders:["税務関係/個人住民税申告"],on:true}];');
+  assert.match(run('watchValidateSettings()'), /重複/);
+});
+
+test('automatic upload folder picker blocks a folder assigned to another business scene', () => {
+  const run = watchApp();
+  run('ensureWatchDepartments(); WATCH.departments=[{id:"wd-a",sceneIds:["cls-zeimu"],folders:["住民異動関係"],on:true},{id:"wd-b",sceneIds:["cls-hoiku"],folders:[],on:true}]; state.watchFolderMenu="wd-b"; render=()=>{};');
+  const html = run('renderWatch()');
+  assert.match(html, /data-wdept-folder-opt="wd-b"[^>]*value="住民異動関係\/10_A団体_住民異動届"[^>]*disabled/);
+  assert.match(html, /data-wdept-folder-opt="wd-b"[^>]*value="住民異動関係"[^>]*disabled/);
+});
+
+test('automatic upload validation detects a child already covered by another scene parent', () => {
+  const run = watchApp();
+  run('WATCH.departments=[{id:"wd-a",sceneIds:["cls-jyumin"],folders:["住民異動関係"],on:true},{id:"wd-b",sceneIds:["cls-hoiku"],folders:["住民異動関係/10_A団体_住民異動届"],on:true}]');
+  assert.match(run('watchValidateSettings()'), /重複/);
+});
+
+test('automatic upload parent selection stays available for unassigned descendants', () => {
   const run = watchApp();
   const html = run(`renderWatchFolderTreeMulti(
     [{name:"親",files:0,children:[{name:"子A",files:1},{name:"子B",files:1}]}],
-    "", [], 0, "wd-parent", "cls-zeimu", ["親/子A","親/子B"]
+    "", [], 0, "wd-parent", "cls-zeimu", ["親/子A"]
   )`);
   assert.doesNotMatch(html, /value="親"[^>]*disabled/);
+  assert.match(html, /value="親\/子A"[^>]*disabled/);
+  assert.doesNotMatch(html, /value="親\/子B"[^>]*disabled/);
   assert.doesNotMatch(html, /割当可能なファイルなし/);
 });
 
