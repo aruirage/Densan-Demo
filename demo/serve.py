@@ -2825,7 +2825,7 @@ try {
     var _fourGrants = {
       R1: MENU_LEAVES.slice(),
       R2: ['home','upload','result','settings-type'].concat(_scene, ['usage-dict'], _users, ['usage-watch','usage-logs']),
-      R3: ['home','result','settings-type'].concat(_scene, ['usage-dict']),
+      R3: ['home','upload','result','settings-type'].concat(_scene, ['usage-dict']),
       R4: ['home','upload','result']
     };
     Object.keys(MENU_PERMS).forEach(function (k) { delete MENU_PERMS[k]; });

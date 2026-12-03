@@ -808,6 +808,13 @@ fieldset.watch-body:disabled input,fieldset.watch-body:disabled select{backgroun
 .watch-dept-tree-row{font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px;line-height:18px}
 .watch-dept-tree-row.is-context{color:var(--text-3)}
 .watch-dept-tree-row>span.is-no-users{color:#b42318;font-weight:600}
+.watch-confirm-body{padding:20px 24px;max-height:60vh;overflow:auto;color:var(--text);font-size:13px;line-height:1.6}
+.watch-confirm-intro{margin:0 0 16px}
+.watch-confirm-group{padding:12px 14px;margin:0 0 12px;border:1px solid #e1e8ef;border-radius:6px;background:#f8fafc}
+.watch-confirm-label{font-weight:600;color:#34465c}
+.watch-confirm-group ul{margin:6px 0;padding-left:20px;overflow-wrap:anywhere}
+.watch-confirm-group p{margin:5px 0 0;color:#596b80;font-size:12px}
+.watch-confirm-question{margin:16px 0 0;font-weight:500}
 
 .watch-scene-name{font-size:13px;font-weight:500;color:var(--text);padding-top:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 

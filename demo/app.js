@@ -1158,7 +1158,7 @@ function defaultOperationGrants() {
   return {
     R1: MENU_LEAVES.slice(),
     R2: ['home','upload','result','settings-type',...scene,'usage-dict',...users,'usage-watch','usage-logs'],
-    R3: ['home','result','settings-type',...scene,'usage-dict'],
+    R3: ['home','upload','result','settings-type',...scene,'usage-dict'],
     R4: ['home','upload','result']
   };
 }
@@ -6006,11 +6006,11 @@ function watchUnassignedFolders() {
       const path = parent ? parent + '/' + n.name : n.name;
       const key = watchFolderKey(path);
       if (covered(key)) return; // 親が組織に一致していれば配下すべて対象内
-      if (n.files) { out.push({ path, files: n.files }); return; } // 上位の未割当フォルダーに集約
+      if (n.files) out.push({ path });
       walk(n.children, path);
     });
   };
-  walk(watchFolderTree(), '');
+  walk(watchBusinessFolderTree(), '');
   return out;
 }
 function saveWatchSettings() {
@@ -6213,7 +6213,6 @@ function watchValidateSettings() {
     }
   }
   const depts=configured.filter(d=>d.on),usedExact=new Set();
-  if(!depts.length)return '';
   for(const d of depts){
     const sc=byId(BIZ_SCENES,(d.sceneIds||[])[0]);
     if(!sc)return '業務シーンを選択してください';
@@ -6326,7 +6325,7 @@ function renderWatch() {
     <p class="watch-sec-desc">業務シーンごとにデータ権限組織と帳票タイプを自動表示し、親フォルダを選択すると、配下のすべてのフォルダが対象になります。</p>
     <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務シーン設定を開く">業務シーン <span aria-hidden="true">↗</span></a>':'業務シーン'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ（子フォルダを含む） <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
     <section class="watch-sec"><h3 class="watch-sec-head">取込・再試行設定</h3><p class="watch-sec-desc">実行間隔ごとにフォルダーを確認し、アップロード失敗時のみ再試行します。</p><div class="watch-setting-rows">${row('実行間隔',`<div class="watch-inline"><input class="fld" type="number" min="1" max="9999" data-wf="retryGap" value="${esc(x.retryGap)}" /><select class="fld" data-wf="retryUnit"><option ${(!x.retryUnit||x.retryUnit==='分')?'selected':''}>分</option><option ${x.retryUnit==='時間'?'selected':''}>時間</option><option ${x.retryUnit==='日'?'selected':''}>日</option><option ${x.retryUnit==='週'?'selected':''}>週</option></select></div>`)}${row('アップロード再試行',`<div class="watch-inline"><input class="fld" type="number" min="0" max="10" data-wf="retry" value="${esc(x.retry)}" /><span>回</span></div>`)}</div></section>
-  </fieldset><div class="cfg-actions watch-actions"><button type="button" class="btn" data-watchclose="1">閉じる</button><button type="button" class="btn primary" data-watchsave="1">保存</button></div></div>`;
+  </fieldset><div class="cfg-actions watch-actions"><button type="button" class="btn" data-watchclose="1">閉じる</button><button type="button" class="btn primary" data-watchsave="1">保存</button></div>${state.watchSaveConfirm?`<div class="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="watchConfirmTitle" style="width:min(560px,94vw)"><div class="modal-head"><b id="watchConfirmTitle">設定の確認</b></div><div class="watch-confirm-body"><p class="watch-confirm-intro">未設定の項目があります。設定を確認してください。</p>${state.watchSaveConfirm.folders.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">未割当のフォルダー</div><ul>${state.watchSaveConfirm.folders.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}${state.watchSaveConfirm.scenes.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">フォルダーが未設定の業務区分</div><ul>${state.watchSaveConfirm.scenes.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}<p class="watch-confirm-question">このまま保存しますか？</p></div><div class="modal-foot"><span class="spacer"></span><button class="btn" data-watch-confirm-cancel>閉じる</button><button class="btn primary" data-watch-confirm-save>保存</button></div></div></div>`:''}</div>`;
 }
 let watchLineObserver;
 function fitWatchLines(cell) {
@@ -6635,7 +6634,8 @@ function sceneCanAccessFile(file,uid) {
 function sceneAccessUsers(sc) {
  ensureSceneDepartmentSelection(sc);
  const ids = new Set(sc.departmentIds || []);
- return USERS.filter(u=>GROUPS.some(g=>ids.has(g.id) && (g.userIds||[]).includes(u.id)));
+ const members = new Set(GROUPS.filter(g=>ids.has(g.id)).flatMap(g=>g.userIds||[]));
+ return ENT_USERS.filter(u=>members.has(u.uid)).map(u=>({...u,id:u.uid}));
 }
 function syncSceneUsers(sc) {
  const users = sceneAccessUsers(sc).map(u=>u.id);
@@ -9774,9 +9774,14 @@ function bindCfgPages() {
     document.querySelectorAll('[data-watchsave]').forEach((b) => {
       b.onclick = () => {
         const error=WATCH.on?watchValidateSettings():'';if(error){render();toast(error,'error');return;}
+        const unassigned=WATCH.on?watchUnassignedFolders():[];
+        const unconfigured=WATCH.on?BIZ_SCENES.filter(sc=>!ensureWatchDepartments().some(d=>(d.sceneIds||[]).includes(sc.id)&&watchDeptFolders(d).length)):[];
+        if(unassigned.length||unconfigured.length){state.watchSaveConfirm={folders:unassigned.map(item=>item.path.split('/').pop()),scenes:unconfigured.map(sc=>sc.name)};render();return;}
         saveWatchSettings();
       };
     });
+    document.querySelectorAll('[data-watch-confirm-cancel]').forEach(b=>{b.onclick=()=>{state.watchSaveConfirm=false;render();};});
+    document.querySelectorAll('[data-watch-confirm-save]').forEach(b=>{b.onclick=()=>saveWatchSettings();});
     /* 監視パス：パス・処理後のファイル（削除／そのまま）・有効切替・追加・削除 */
     document.querySelectorAll('[data-wroot-path]').forEach((el) => {
       el.oninput = () => {
