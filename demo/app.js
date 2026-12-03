@@ -6197,6 +6197,12 @@ function ensureWatchDepartments() {
   return WATCH.departments;
 }
 function watchFolderKey(value) {return String(value||'').trim().replace(/[\\/¥￥]+/g,'/').replace(/^\/+|\/+$/g,'').toLowerCase();}
+function watchOrgAccessStatus(orgId) {
+  const scope = new Set([orgId, ...groupDescendantIds(orgId)]);
+  const memberIds = new Set(GROUPS.filter(group => scope.has(group.id)).flatMap(group => group.userIds || []));
+  const users = ENT_USERS.filter(user => memberIds.has(user.uid)).map(user => ({ ...user, id: user.uid }));
+  return { users, hasUploadUser: users.some(user => userHasOp('upload', user.id)) };
+}
 function watchValidateSettings() {
   WATCH.sceneValidationErrors = {};
   const root=WATCH.roots[0]||{};
@@ -6231,13 +6237,14 @@ function watchValidateSettings() {
   for(const d of depts){
     const sc=byId(BIZ_SCENES,(d.sceneIds||[])[0]);
     if(!sc)continue;
-    const users=sceneAccessUsers(sc);
-    if(!users.length){
-      const orgNames=(sc.departmentIds||[]).map(id=>(byId(GROUPS,id)||{}).name).filter(Boolean).join('、')||'—';
-      WATCH.sceneValidationErrors[sc.id]=`業務区分「${sc.name}」の対象組織「${orgNames}」にユーザーがいません。ユーザー管理の権限設定を確認してください。`;
-    }else if(!users.some((user)=>userHasOp('upload',user.id))){
-      const orgNames=(sc.departmentIds||[]).map(id=>(byId(GROUPS,id)||{}).name).filter(Boolean).join('、')||'—';
-      WATCH.sceneValidationErrors[sc.id]=`業務区分「${sc.name}」の対象組織「${orgNames}」に「新規アップロード」の権限を持つユーザーがいません。メニュー権限を確認してください。`;
+    ensureSceneDepartmentSelection(sc);
+    const orgStatuses=sceneSourceOrganizationIds(sc).map(watchOrgAccessStatus);
+    const hasAnyUsers=orgStatuses.some(status=>status.users.length>0);
+    const hasPassingOrg=orgStatuses.some(status=>status.hasUploadUser);
+    if(!hasAnyUsers){
+      WATCH.sceneValidationErrors[sc.id]=`業務区分「${sc.name}」の対象組織にユーザーがいません。ユーザー管理を確認してください。`;
+    }else if(!hasPassingOrg){
+      WATCH.sceneValidationErrors[sc.id]=`業務区分「${sc.name}」に「新規アップロード」のメニュー権限を持つユーザーがいません。メニュー権限を確認してください。`;
     }
   }
   const sceneError=Object.values(WATCH.sceneValidationErrors)[0];
@@ -6293,9 +6300,11 @@ function renderWatch() {
   const configured=new Map(depts.map((d)=>[(d.sceneIds||[])[0],d]));
   const folderTree=watchBusinessFolderTree();
   const departmentCards=BIZ_SCENES.map((sc)=>{
+    ensureSceneDepartmentSelection(sc);
     const d=configured.get(sc.id)||{id:'wd-'+sc.id,sceneIds:[sc.id],folder:'',folders:[],groupId:'',on:true};
     const folders=watchDeptFolders(d);
     const sceneDeptRows=watchSceneDeptRows(sc).filter((r) => r.depth===0);
+    const sceneAuthorizedOrgIds=new Set(sceneSourceOrganizationIds(sc));
     const types=watchDeptCategories(d);
     const usedFolders=depts.filter(o=>o.id!==d.id).flatMap(watchDeptEffectiveFolders);
     const folderMenu=state.watchFolderMenu===d.id?`<div class="watch-folder-menu watch-folder-multi-menu" role="listbox" aria-multiselectable="true">${renderWatchFolderTreeMulti(folderTree,'',folders,0,d.id,sc.id,usedFolders)}</div>`:'';
@@ -6308,7 +6317,7 @@ function renderWatch() {
       <div class="watch-dept-fields">
         <div class="watch-scene-name" title="${esc(sc.name)}">${esc(sc.name)}</div>
         <div class="watch-auto-cell" data-watch-lines="2" title="${typeTitle}">${types.length?types.map(c=>`<span class="pill">${esc(c.name)}</span>`).join('')+'<span class="watch-overflow" hidden></span>':'<span class="watch-scope-line">—</span>'}</div>
-        <div class="watch-dept-tree" title="${orgTitle}">${sceneDeptRows.length?sceneDeptRows.slice(0,3).map((r,index)=>{const scope=new Set([r.id,...groupDescendantIds(r.id)]);const hasUsers=GROUPS.some(group=>scope.has(group.id)&&(group.userIds||[]).length>0);return `<div class="watch-dept-tree-row${r.authorized?'':' is-context'}"><span class="${hasUsers?'':'is-no-users'}">${esc(r.name)}</span>${index===2&&sceneDeptRows.length>3?`<span class="watch-overflow">+${sceneDeptRows.length-3}</span>`:''}</div>`;}).join(''):'<span class="watch-scope-line">—</span>'}</div>
+        <div class="watch-dept-tree" title="${orgTitle}">${sceneDeptRows.length?sceneDeptRows.slice(0,3).map((r,index)=>{const scope=new Set([r.id,...groupDescendantIds(r.id)]);const scopedOrgIds=[...sceneAuthorizedOrgIds].filter(id=>scope.has(id));const hasIssue=scopedOrgIds.some(id=>{const status=watchOrgAccessStatus(id);return !status.users.length||!status.hasUploadUser;});return `<div class="watch-dept-tree-row${r.authorized?'':' is-context'}"><span class="${hasIssue?'is-org-error':''}">${esc(r.name)}</span>${index===2&&sceneDeptRows.length>3?`<span class="watch-overflow">+${sceneDeptRows.length-3}</span>`:''}</div>`;}).join(''):'<span class="watch-scope-line">—</span>'}</div>
         <div class="watch-folder-picker${state.watchFolderMenu===d.id?' is-open':''}"><button type="button" class="fld watch-ctl watch-folder-trigger" data-wdept-folder-trigger="${d.id}" ${x.pathVerified&&!x.pathLoading?'':'disabled'} aria-haspopup="listbox" aria-expanded="${state.watchFolderMenu===d.id}"><span class="watch-folder-value">${folders.length?folders.length+' 件選択':'フォルダを選択'}</span></button>${folderMenu}<div class="watch-folder-chips" data-watch-lines="1" title="${folderTitle}">${chips}${folders.length?'<span class="watch-overflow" hidden></span>':''}</div></div>
       </div>
     </div>`;
