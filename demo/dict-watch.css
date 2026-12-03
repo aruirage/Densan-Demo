@@ -790,6 +790,7 @@ fieldset.watch-body:disabled input,fieldset.watch-body:disabled select{backgroun
 .watch-scene-multi .msbtn .txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 業務シーンの複数選択メニューが下の部門行に隠れないようにする */
 .watch-dept-row:has(.grp-form-ms.open) { z-index: 40; }
+.watch-scene-error { margin: 0 0 10px; padding: 8px 10px; border: 1px solid #f3b7b7; border-radius: 4px; background: #fff5f5; color: #b42318; font-size: 12px; line-height: 1.5; }
 .watch-sec:has(.grp-form-ms.open) { overflow: visible; position: relative; z-index: 20; }
 .watch-scene-multi .msmenu { z-index: 120; top: 34px; }
 .watch-dept-node { display: flex; align-items: center; border-radius: 4px; }
@@ -806,6 +807,7 @@ fieldset.watch-body:disabled input,fieldset.watch-body:disabled select{backgroun
 .watch-dept-tree{display:flex;flex-direction:column;gap:2px;min-width:0;padding-top:4px}
 .watch-dept-tree-row{font-size:12.5px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-height:18px;line-height:18px}
 .watch-dept-tree-row.is-context{color:var(--text-3)}
+.watch-dept-tree-row>span.is-no-users{color:#b42318;font-weight:600}
 
 .watch-scene-name{font-size:13px;font-weight:500;color:var(--text);padding-top:7px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 

@@ -6198,6 +6198,7 @@ function ensureWatchDepartments() {
 }
 function watchFolderKey(value) {return String(value||'').trim().replace(/[\\/¥￥]+/g,'/').replace(/^\/+|\/+$/g,'').toLowerCase();}
 function watchValidateSettings() {
+  WATCH.sceneValidationErrors = {};
   const root=WATCH.roots[0]||{};
   const normalize=v=>watchPathValue(v).trim().replace(/[\\/]+/g,'/').replace(/\/$/,'').toLowerCase();
   const source=normalize(root.path),target=normalize(root.moveTo);
@@ -6228,6 +6229,20 @@ function watchValidateSettings() {
       usedExact.add(folder);
     }
   }
+  for(const d of depts){
+    const sc=byId(BIZ_SCENES,(d.sceneIds||[])[0]);
+    if(!sc)continue;
+    const users=sceneAccessUsers(sc);
+    if(!users.length){
+      const orgNames=(sc.departmentIds||[]).map(id=>(byId(GROUPS,id)||{}).name).filter(Boolean).join('、')||'—';
+      WATCH.sceneValidationErrors[sc.id]=`業務区分「${sc.name}」の対象組織「${orgNames}」にユーザーがいません。ユーザー管理の権限設定を確認してください。`;
+    }else if(!users.some((user)=>userHasOp('upload',user.id))){
+      const orgNames=(sc.departmentIds||[]).map(id=>(byId(GROUPS,id)||{}).name).filter(Boolean).join('、')||'—';
+      WATCH.sceneValidationErrors[sc.id]=`業務区分「${sc.name}」の対象組織「${orgNames}」に「新規アップロード」の権限を持つユーザーがいません。メニュー権限を確認してください。`;
+    }
+  }
+  const sceneError=Object.values(WATCH.sceneValidationErrors)[0];
+  if(sceneError)return sceneError;
   return '';
 }
 function watchResolveFile(relativePath, aiCategoryId) {
@@ -6288,12 +6303,13 @@ function renderWatch() {
     const typeTitle=esc(types.map((type) => type.name).join('\n'));
     const orgTitle=esc(sceneDeptRows.map((row) => row.name).join('\n'));
     const folderTitle=esc(folders.join('\n'));
+    const sceneUsers=sceneAccessUsers(sc);
     const chips=folders.map(f=>`<span class="watch-folder-chip"><span>${esc(f)}</span><button type="button" data-wdept-folder-del="${d.id}" data-folder="${esc(f)}" aria-label="削除">×</button></span>`).join('');
     return `<div class="watch-dept-card watch-dept-row${folders.length?'':' is-empty'}" data-watch-dept="${d.id}" data-scene-id="${sc.id}">
       <div class="watch-dept-fields">
         <div class="watch-scene-name" title="${esc(sc.name)}">${esc(sc.name)}</div>
         <div class="watch-auto-cell" data-watch-lines="2" title="${typeTitle}">${types.length?types.map(c=>`<span class="pill">${esc(c.name)}</span>`).join('')+'<span class="watch-overflow" hidden></span>':'<span class="watch-scope-line">—</span>'}</div>
-        <div class="watch-dept-tree" title="${orgTitle}">${sceneDeptRows.length?sceneDeptRows.slice(0,3).map((r,index)=>`<div class="watch-dept-tree-row${r.authorized?'':' is-context'}"><span>${esc(r.name)}</span>${index===2&&sceneDeptRows.length>3?`<span class="watch-overflow">+${sceneDeptRows.length-3}</span>`:''}</div>`).join(''):'<span class="watch-scope-line">—</span>'}</div>
+        <div class="watch-dept-tree" title="${orgTitle}">${sceneDeptRows.length?sceneDeptRows.slice(0,3).map((r,index)=>{const scope=new Set([r.id,...groupDescendantIds(r.id)]);const hasUsers=GROUPS.some(group=>scope.has(group.id)&&(group.userIds||[]).length>0);return `<div class="watch-dept-tree-row${r.authorized?'':' is-context'}"><span class="${hasUsers?'':'is-no-users'}">${esc(r.name)}</span>${index===2&&sceneDeptRows.length>3?`<span class="watch-overflow">+${sceneDeptRows.length-3}</span>`:''}</div>`;}).join(''):'<span class="watch-scope-line">—</span>'}</div>
         <div class="watch-folder-picker${state.watchFolderMenu===d.id?' is-open':''}"><button type="button" class="fld watch-ctl watch-folder-trigger" data-wdept-folder-trigger="${d.id}" ${x.pathVerified&&!x.pathLoading?'':'disabled'} aria-haspopup="listbox" aria-expanded="${state.watchFolderMenu===d.id}"><span class="watch-folder-value">${folders.length?folders.length+' 件選択':'フォルダを選択'}</span></button>${folderMenu}<div class="watch-folder-chips" data-watch-lines="1" title="${folderTitle}">${chips}${folders.length?'<span class="watch-overflow" hidden></span>':''}</div></div>
       </div>
     </div>`;
@@ -6309,7 +6325,7 @@ function renderWatch() {
     <section class="watch-sec"><h3 class="watch-sec-head">業務シーン別取込設定</h3>
     <p class="watch-sec-desc">業務シーンごとにデータ権限組織と帳票タイプを自動表示し、親フォルダを選択すると、配下のすべてのフォルダが対象になります。</p>
     <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務シーン設定を開く">業務シーン <span aria-hidden="true">↗</span></a>':'業務シーン'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ（子フォルダを含む） <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
-    <section class="watch-sec"><h3 class="watch-sec-head">取込・再試行設定</h3><p class="watch-sec-desc">取込対象は PDF、JPG、JPEG、PNG、HEIC、ZIP です。ZIP は展開して対応形式の内包ファイルを個別に取り込み、ZIP 自体はファイル一覧に登録しません。実行間隔ごとにフォルダーを確認し、アップロード失敗時のみ再試行します（読み取り失敗は再試行しません）。</p><div class="watch-setting-rows">${row('実行間隔',`<div class="watch-inline"><input class="fld" type="number" min="1" max="9999" data-wf="retryGap" value="${esc(x.retryGap)}" /><select class="fld" data-wf="retryUnit"><option ${(!x.retryUnit||x.retryUnit==='分')?'selected':''}>分</option><option ${x.retryUnit==='時間'?'selected':''}>時間</option><option ${x.retryUnit==='日'?'selected':''}>日</option><option ${x.retryUnit==='週'?'selected':''}>週</option></select></div>`)}${row('アップロード再試行',`<div class="watch-inline"><input class="fld" type="number" min="0" max="10" data-wf="retry" value="${esc(x.retry)}" /><span>回</span></div>`)}</div></section>
+    <section class="watch-sec"><h3 class="watch-sec-head">取込・再試行設定</h3><p class="watch-sec-desc">実行間隔ごとにフォルダーを確認し、アップロード失敗時のみ再試行します。</p><div class="watch-setting-rows">${row('実行間隔',`<div class="watch-inline"><input class="fld" type="number" min="1" max="9999" data-wf="retryGap" value="${esc(x.retryGap)}" /><select class="fld" data-wf="retryUnit"><option ${(!x.retryUnit||x.retryUnit==='分')?'selected':''}>分</option><option ${x.retryUnit==='時間'?'selected':''}>時間</option><option ${x.retryUnit==='日'?'selected':''}>日</option><option ${x.retryUnit==='週'?'selected':''}>週</option></select></div>`)}${row('アップロード再試行',`<div class="watch-inline"><input class="fld" type="number" min="0" max="10" data-wf="retry" value="${esc(x.retry)}" /><span>回</span></div>`)}</div></section>
   </fieldset><div class="cfg-actions watch-actions"><button type="button" class="btn" data-watchclose="1">閉じる</button><button type="button" class="btn primary" data-watchsave="1">保存</button></div></div>`;
 }
 let watchLineObserver;
@@ -6451,13 +6467,13 @@ function bindWatchDepartments() {
 
 /** 複数選択。選択値はチップで表示し、あふれた分は「+N」にまとめる。
  *  絞り込み用 mselect とは別系統（data-wms*）で扱う。 */
-function wizMulti(id, placeholder, opts, current, hint) {
+function wizMulti(id, placeholder, opts, current, hint, invalidValues = []) {
   const list = current || [];
   const open = state.dd === id;
   const label = (v) => (opts.find((o) => o[0] === v) || [])[1] || v;
   const MAX_CHIPS = id === 'logFunctions' ? 2 : 1;
   const chips = list.slice(0, MAX_CHIPS).map((v) =>
-    `<span class="mschip">${esc(label(v))}<button type="button" class="mschip-x" data-wmsdel="${id}:${v}" aria-label="${esc(label(v))}を外す">×</button></span>`).join('')
+    `<span class="mschip${invalidValues.includes(v) ? ' is-invalid' : ''}">${esc(label(v))}<button type="button" class="mschip-x" data-wmsdel="${id}:${v}" aria-label="${esc(label(v))}を外す">×</button></span>`).join('')
     + (list.length > MAX_CHIPS ? `<span class="mschip more">+${list.length - MAX_CHIPS}</span>` : '');
   const summary = list.length === 0 ? `<span class="ph">${esc(placeholder)}</span>` : chips;
   const body = opts.length
@@ -6632,7 +6648,11 @@ function syncAllSceneUsers() {
 function renderSceneAccess(sc) {
  ensureSceneDepartmentSelection(sc);
  syncSceneUsers(sc);
- return `<div class="wiz-field"><span class="wl req">データ権限組織</span>${wizMulti('sceneDepartments','組織を選択してください',groupOptsWithDepth(),sc.departmentIds || [])}</div>`;
+ const invalidGroups = (sc.departmentIds || []).filter((id) => {
+   const scope = new Set([id, ...groupDescendantIds(id)]);
+   return !USERS.some((user) => GROUPS.some((group) => scope.has(group.id) && (group.userIds || []).includes(user.id)));
+ });
+ return `<div class="wiz-field"><span class="wl req">データ権限組織（下位組織含む）</span>${wizMulti('sceneDepartments','組織を選択してください',groupOptsWithDepth(),sc.departmentIds || [],undefined,invalidGroups)}</div>`;
 }
 function bindSceneAccess() {
  document.querySelectorAll('[data-wmsbtn]').forEach(b=>{if(!b.dataset.wmsbtn.startsWith('scene'))return;b.onclick=()=>{state.dd=state.dd===b.dataset.wmsbtn?null:b.dataset.wmsbtn;render();placeOpenDropdown();};});
@@ -9753,7 +9773,7 @@ function bindCfgPages() {
     document.querySelectorAll('[data-watchclose]').forEach((b) => { b.onclick = () => { closeTab('watch'); }; });
     document.querySelectorAll('[data-watchsave]').forEach((b) => {
       b.onclick = () => {
-        const error=WATCH.on?watchValidateSettings():'';if(error){toast(error,'error');return;}
+        const error=WATCH.on?watchValidateSettings():'';if(error){render();toast(error,'error');return;}
         saveWatchSettings();
       };
     });
