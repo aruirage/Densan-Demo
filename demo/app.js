@@ -6197,6 +6197,18 @@ function ensureWatchDepartments() {
   return WATCH.departments;
 }
 function watchFolderKey(value) {return String(value||'').trim().replace(/[\\/¥￥]+/g,'/').replace(/^\/+|\/+$/g,'').toLowerCase();}
+function watchSceneAuthorizedRoots(scene) {
+  ensureSceneDepartmentSelection(scene);
+  const selected = new Set((scene.departmentIds || []).filter(id => byId(GROUPS, id)));
+  return [...selected].filter(id => {
+    let parentId = (byId(GROUPS, id) || {}).parentId;
+    while (parentId) {
+      if (selected.has(parentId)) return false;
+      parentId = (byId(GROUPS, parentId) || {}).parentId;
+    }
+    return true;
+  });
+}
 function watchOrgAccessStatus(orgId) {
   const scope = new Set([orgId, ...groupDescendantIds(orgId)]);
   const memberIds = new Set(GROUPS.filter(group => scope.has(group.id)).flatMap(group => group.userIds || []));
@@ -6238,7 +6250,7 @@ function watchValidateSettings() {
     const sc=byId(BIZ_SCENES,(d.sceneIds||[])[0]);
     if(!sc)continue;
     ensureSceneDepartmentSelection(sc);
-    const orgStatuses=sceneSourceOrganizationIds(sc).map(watchOrgAccessStatus);
+    const orgStatuses=watchSceneAuthorizedRoots(sc).map(watchOrgAccessStatus);
     const hasAnyUsers=orgStatuses.some(status=>status.users.length>0);
     const hasPassingOrg=orgStatuses.some(status=>status.hasUploadUser);
     if(!hasAnyUsers){
@@ -6304,7 +6316,7 @@ function renderWatch() {
     const d=configured.get(sc.id)||{id:'wd-'+sc.id,sceneIds:[sc.id],folder:'',folders:[],groupId:'',on:true};
     const folders=watchDeptFolders(d);
     const sceneDeptRows=watchSceneDeptRows(sc).filter((r) => r.depth===0);
-    const sceneAuthorizedOrgIds=new Set(sceneSourceOrganizationIds(sc));
+    const sceneRowError=!!((WATCH.sceneValidationErrors||{})[sc.id]);
     const types=watchDeptCategories(d);
     const usedFolders=depts.filter(o=>o.id!==d.id).flatMap(watchDeptEffectiveFolders);
     const folderMenu=state.watchFolderMenu===d.id?`<div class="watch-folder-menu watch-folder-multi-menu" role="listbox" aria-multiselectable="true">${renderWatchFolderTreeMulti(folderTree,'',folders,0,d.id,sc.id,usedFolders)}</div>`:'';
@@ -6313,11 +6325,11 @@ function renderWatch() {
     const folderTitle=esc(folders.join('\n'));
     const sceneUsers=sceneAccessUsers(sc);
     const chips=folders.map(f=>`<span class="watch-folder-chip"><span>${esc(f)}</span><button type="button" data-wdept-folder-del="${d.id}" data-folder="${esc(f)}" aria-label="削除">×</button></span>`).join('');
-    return `<div class="watch-dept-card watch-dept-row${folders.length?'':' is-empty'}" data-watch-dept="${d.id}" data-scene-id="${sc.id}">
+    return `<div class="watch-dept-card watch-dept-row${folders.length?'':' is-empty'}${sceneRowError?' is-scene-error':''}" data-watch-dept="${d.id}" data-scene-id="${sc.id}">
       <div class="watch-dept-fields">
-        <div class="watch-scene-name" title="${esc(sc.name)}">${esc(sc.name)}</div>
+        <div class="watch-scene-name${sceneRowError?' is-scene-error':''}" title="${esc(sc.name)}">${esc(sc.name)}</div>
         <div class="watch-auto-cell" data-watch-lines="2" title="${typeTitle}">${types.length?types.map(c=>`<span class="pill">${esc(c.name)}</span>`).join('')+'<span class="watch-overflow" hidden></span>':'<span class="watch-scope-line">—</span>'}</div>
-        <div class="watch-dept-tree" title="${orgTitle}">${sceneDeptRows.length?sceneDeptRows.slice(0,3).map((r,index)=>{const scope=new Set([r.id,...groupDescendantIds(r.id)]);const scopedOrgIds=[...sceneAuthorizedOrgIds].filter(id=>scope.has(id));const hasIssue=scopedOrgIds.some(id=>{const status=watchOrgAccessStatus(id);return !status.users.length||!status.hasUploadUser;});return `<div class="watch-dept-tree-row${r.authorized?'':' is-context'}"><span class="${hasIssue?'is-org-error':''}">${esc(r.name)}</span>${index===2&&sceneDeptRows.length>3?`<span class="watch-overflow">+${sceneDeptRows.length-3}</span>`:''}</div>`;}).join(''):'<span class="watch-scope-line">—</span>'}</div>
+        <div class="watch-dept-tree" title="${orgTitle}">${sceneDeptRows.length?sceneDeptRows.slice(0,3).map((r,index)=>`<div class="watch-dept-tree-row${r.authorized?'':' is-context'}"><span>${esc(r.name)}</span>${index===2&&sceneDeptRows.length>3?`<span class="watch-overflow">+${sceneDeptRows.length-3}</span>`:''}</div>`).join(''):'<span class="watch-scope-line">—</span>'}</div>
         <div class="watch-folder-picker${state.watchFolderMenu===d.id?' is-open':''}"><button type="button" class="fld watch-ctl watch-folder-trigger" data-wdept-folder-trigger="${d.id}" ${x.pathVerified&&!x.pathLoading?'':'disabled'} aria-haspopup="listbox" aria-expanded="${state.watchFolderMenu===d.id}"><span class="watch-folder-value">${folders.length?folders.length+' 件選択':'フォルダを選択'}</span></button>${folderMenu}<div class="watch-folder-chips" data-watch-lines="1" title="${folderTitle}">${chips}${folders.length?'<span class="watch-overflow" hidden></span>':''}</div></div>
       </div>
     </div>`;
