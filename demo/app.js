@@ -4,8 +4,8 @@
  * -------------------------------------------------------------------------
  * 前提（客户回答より）:
  *   - ツリー表示次元は切替可能：
- *       業務シーン → 帳票タイプ → ファイル ／ 帳票タイプ → ファイル
- *   - 業務シーン名・帳票タイプ名はマスタ固定（ツリーでは改名不可）。ファイル名のみ改名可。
+ *       業務区分 → 帳票タイプ → ファイル ／ 帳票タイプ → ファイル
+ *   - 業務区分名・帳票タイプ名はマスタ固定（ツリーでは改名不可）。ファイル名のみ改名可。
  *   - 同階層はドラッグで並び替え可能。
  *   - 業務／帳票タイプ／版式のマスタは各自治体（組織）が作成・命名する。
  *   - 絞り込み条件は AND（同時滿足）。1条件内の複数選択は OR。
@@ -349,14 +349,14 @@ const OCR_ORIGINAL = {
  * メニュー権限・所属はユーザーグループ側で付与（ユーザー個別では持たない）。システム管理者は全操作。 */
 const ENT_USERS = [
   { id: 'U1', uid: 'u1', name: '佐藤 美子', email: 'mikosato', role: 'システム管理者', dataPerm: '全件参照', created: '2026-09-30 10:12:00', status: '有効' },
-  { id: 'U2', uid: 'u2', name: '鈴木 太郎', email: 'tarosuzuki', role: '業務シーン管理者', dataPerm: '自身のみ', created: '2026-10-01 09:02:11', status: '有効' },
+  { id: 'U2', uid: 'u2', name: '鈴木 太郎', email: 'tarosuzuki', role: '業務区分管理者', dataPerm: '自身のみ', created: '2026-10-01 09:02:11', status: '有効' },
   { id: 'U3', uid: 'u3', name: '山田 健太', email: 'kentayama', role: '部門管理者', dataPerm: '全件参照', created: '2026-10-02 14:20:31', status: '有効' },
   /* uid は USERS と対応。u4＝田中（確認＋承認兼務）、u5＝承認専任 → 操作は所属グループの役割で決まる */
-  { id: 'U4', uid: 'u4', name: '田中 実', email: 'minoru', role: '業務シーン管理者', dataPerm: '自身のみ', created: '2026-10-03 11:45:02', status: '有効' },
-  { id: 'U5', uid: 'u5', name: '伊藤 由美', email: 'yumiito', role: '業務シーン管理者', dataPerm: '自身のみ', created: '2026-10-05 08:31:10', status: '有効' },
-  { id: 'U6', uid: 'u6', name: '渡辺 修', email: 'owatanabe', role: '業務シーン管理者', dataPerm: '自身のみ', created: '2026-10-06 10:05:44', status: '有効' },
+  { id: 'U4', uid: 'u4', name: '田中 実', email: 'minoru', role: '業務区分管理者', dataPerm: '自身のみ', created: '2026-10-03 11:45:02', status: '有効' },
+  { id: 'U5', uid: 'u5', name: '伊藤 由美', email: 'yumiito', role: '業務区分管理者', dataPerm: '自身のみ', created: '2026-10-05 08:31:10', status: '有効' },
+  { id: 'U6', uid: 'u6', name: '渡辺 修', email: 'owatanabe', role: '業務区分管理者', dataPerm: '自身のみ', created: '2026-10-06 10:05:44', status: '有効' },
   { id: 'U7', uid: 'u7', name: '山本 彩', email: 'ayamoto', role: '一般ユーザー', dataPerm: '自身のみ', created: '2026-10-07 13:22:09', status: '有効', soloPermIds: ['R4'] },
-  { id: 'U8', uid: 'u8', name: '中村 亮', email: 'ryonakam', role: '業務シーン管理者', dataPerm: '自身のみ', created: '2026-10-08 09:41:30', status: '有効' },
+  { id: 'U8', uid: 'u8', name: '中村 亮', email: 'ryonakam', role: '業務区分管理者', dataPerm: '自身のみ', created: '2026-10-08 09:41:30', status: '有効' },
   /* 出力専任。グループ未所属で、個人の権限（R10）だけを持つ */
   { id: 'U10', uid: 'u10', name: '小林 直子', email: 'naoko', role: '一般ユーザー', dataPerm: '自身のみ', created: '2026-10-09 09:15:00', status: '有効', soloPermIds: ['R4'] },
 ];
@@ -371,7 +371,7 @@ function userIdTaken(v, exceptUid) {
 let ROLES = [
   { id: 'R1', name: 'システム管理者', code: 'system_admin', desc: 'すべてのメニューとシステム設定を利用', created: '2025-10-01 00:00:00', status: '有効' },
   { id: 'R2', name: '部門管理者', code: 'department_admin', desc: '自部門の帳票設定、自動取込、ログ、ユーザー管理を利用', created: '2025-10-01 00:00:00', status: '有効' },
-  { id: 'R3', name: '業務シーン管理者', code: 'scene_admin', desc: '帳票タイプ、業務シーン、辞書を管理し、読取結果を閲覧', created: '2025-10-01 00:00:00', status: '有効' },
+  { id: 'R3', name: '業務区分管理者', code: 'scene_admin', desc: '帳票タイプ、業務区分、辞書を管理し、読取結果を閲覧', created: '2025-10-01 00:00:00', status: '有効' },
   { id: 'R4', name: '一般ユーザー', code: 'general_user', desc: '新規アップロードと読取結果一覧を利用', created: '2025-10-01 00:00:00', status: '有効' },
 ];
 /** システム管理者ロール ID（メニュー全許可＋業務権限バイパス） */
@@ -546,13 +546,13 @@ const SECURITY = {
  * システムレベル：ロール（ROLES）＋ メニュー権限（MENU_TREE / MENU_PERMS）
  *                  ＝「利用設定 ＞ 権限設定」。画面到達可否だけを持つ。
  * 業務レベル　　：① 帳票タイプ × 4 業務操作 → グループ／ユーザー（TICKET_PERMS）
- *                ② 業務シーン × アップロード → グループ／ユーザー（UPLOAD_PERMS）
+ *                ② 業務区分 × アップロード → グループ／ユーザー（UPLOAD_PERMS）
  *                  ＝帳票権限管理画面に上下で並べる。メニュー権限とは混ぜない。
  * -------------------------------------------------------------------- */
 
 /** 帳票の 4 業務操作（閲覧 → 確認 → 承認 → 再承認 の順で固定）
  *  承認＝1 段目の承認、再承認＝2 段目の承認（2 段承認のときだけ担当を設定する）。
- *  アップロードは業務シーン単位のため、この表には入れず UPLOAD_PERMS で管理する。 */
+ *  アップロードは業務区分単位のため、この表には入れず UPLOAD_PERMS で管理する。 */
 const PERM_ACTS = [
   { key: 'view', label: '閲覧', hint: '帳票を開いて内容を見る。業務ボタンは出さない' },
   { key: 'fix', label: '修正', hint: '読取結果を修正する。確認はできない' },
@@ -609,7 +609,7 @@ const permTargetName = (id) => (byId(ROLES, id) || byId(GROUPS, id) || {}).name 
 const permsOf = (layoutId) => TICKET_PERMS[layoutId] || { view: [], confirm: [], approve: [], reapprove: [] };
 
 /* ── フォルダ単位の権限（ファイルツリーの節点＝権限の単位） ──────────────
- * 権限の単位はツリーのフォルダそのもの（業務シーン → 帳票タイプ）。
+ * 権限の単位はツリーのフォルダそのもの（業務区分 → 帳票タイプ）。
  * 帳票タイプの下に版式はあっても、権限は版式ごとには分けない（フォルダで一括）。
  * 保存先は従来の帳票権限表（TICKET_PERMS）で、配下の版式すべてに同じ値を書く。
  * こうしておくと一覧の表示範囲・行のボタン・承認フローがそのまま連動する。 */
@@ -636,7 +636,7 @@ function setNodePerm(nodeId, act, ids) {
   });
 }
 
-/** 【アップロード権限表】業務シーン（BUSINESS）× アップロード可 → グループ／ユーザー。
+/** 【アップロード権限表】業務区分（BUSINESS）× アップロード可 → グループ／ユーザー。
  *  窓口の確認グループがアップロードも担う想定。帳票タイプ権限とは別表。 */
 let UPLOAD_PERMS = {
   b1: ['g1'],   // 住民異動窓口
@@ -703,7 +703,7 @@ function canTicketAct(layoutId, act, uid) {
   return userHasOp(act, me);
 }
 
-/** 現在ユーザーがその業務シーンへアップロードできるか */
+/** 現在ユーザーがその業務区分へアップロードできるか */
 function canUploadBiz(bizId, uid) {
   const me = uid || state.currentUser;
   if (!bizId) return false;
@@ -711,14 +711,14 @@ function canUploadBiz(bizId, uid) {
   return !!byId(BUSINESS, bizId);
 }
 
-/** 現在ユーザーがアップロード可能な業務シーン一覧（order 順） */
+/** 現在ユーザーがアップロード可能な業務区分一覧（order 順） */
 function uploadableBusiness(uid) {
   const me = uid || state.currentUser;
   if (isTenantAdmin(me)) return BUSINESS.slice().sort((a, b) => a.order - b.order);
   return BUSINESS.filter((b) => canUploadBiz(b.id, me)).slice().sort((a, b) => a.order - b.order);
 }
 
-/** アップロード画面の選択中業務シーンを権限内に揃える */
+/** アップロード画面の選択中業務区分を権限内に揃える */
 function ensureUpBizAllowed() {
   const allowed = uploadableBusiness();
   if (!allowed.length) { state.upBiz = ''; return allowed; }
@@ -838,7 +838,7 @@ const PERMISSION_MODULES = [
   },
   {
     "id": "settings-scenes",
-    "label": "業務シーン設定",
+    "label": "業務区分設定",
     "children": [
       {
         "id": "scene-view",
@@ -1048,11 +1048,11 @@ const MENU_TREE = [
           },
           {
             "id": "settings-scenes",
-            "label": "業務シーン",
+            "label": "業務区分",
             "children": [
-              {"id":"settings-scenes-add","label":"業務シーン追加"},
-              {"id":"settings-scenes-edit","label":"業務シーン編集"},
-              {"id":"settings-scenes-del","label":"業務シーン削除"}
+              {"id":"settings-scenes-add","label":"業務区分追加"},
+              {"id":"settings-scenes-edit","label":"業務区分編集"},
+              {"id":"settings-scenes-del","label":"業務区分削除"}
             ]
           }
         ]
@@ -1177,10 +1177,10 @@ let TICKET_TYPES = [
   { id: 'T8', name: '高齢者等実態調査票', type: '非定型帳票', project: 6, updatedAt: '2026-10-08 10:12:33', user: '中村 美咲' },
 ];
 
-/* ── 業務シーン設定（原型 llm ocr NL / mock/classifications.ts 準拠）────────────
- * 左リスト＝業務シーン（`samples/申請書類サンプル/` のフォルダ名をそのまま使用）、
- * 右＝その業務シーンに属する帳票（同フォルダ内 PDF のファイル名から拡張子を外したもの）。
- * 1 業務シーンあたり最大 20 種類まで選択可能。
+/* ── 業務区分設定（原型 llm ocr NL / mock/classifications.ts 準拠）────────────
+ * 左リスト＝業務区分（`samples/申請書類サンプル/` のフォルダ名をそのまま使用）、
+ * 右＝その業務区分に属する帳票（同フォルダ内 PDF のファイル名から拡張子を外したもの）。
+ * 1 業務区分あたり最大 20 種類まで選択可能。
  * -------------------------------------------------------------------- */
 const MAX_CLASSIFY_FORMS = 20;
 
@@ -1217,7 +1217,7 @@ const CLASSIFY_FORMS = [
   { id: 'form-korei-base', name: '高齢者等実態調査票', category: '非定型帳票', sector: 'cls-korei' },
 ];
 
-/** 左リスト＝業務シーン（samples/申請書類サンプル のフォルダ名）。名称はフォルダ名と一致させる。 */
+/** 左リスト＝業務区分（samples/申請書類サンプル のフォルダ名）。名称はフォルダ名と一致させる。 */
 let BIZ_SCENES = [
   {
     id: 'cls-jyumin', name: '住民異動関係', sceneId: '2077224056968261701',
@@ -1262,10 +1262,10 @@ let BIZ_SCENES = [
     updatedAt: '2026-10-07 09:00:00',
   },
 ];
-/** 業務シーンごとの効果テスト（②）状態。ファイル未投入なら空。 */
+/** 業務区分ごとの効果テスト（②）状態。ファイル未投入なら空。 */
 let SCENE_TESTS = {};
 
-/* ── 帳票業務シーン（原画面では「分類1-5」のような区分番号で管理） ── */
+/* ── 帳票業務区分（原画面では「分類1-5」のような区分番号で管理） ── */
 const BIZ_CLASSES = ['分類1-1', '分類1-2', '分類1-3', '分類1-4', '分類1-5', '分類2-1', '分類2-2', '分類2-3'];
 const bizClassLabel = (businessId) => BIZ_CLASSES[Math.max(0, BUSINESS.findIndex((b) => b.id === businessId)) % BIZ_CLASSES.length];
 
@@ -1659,10 +1659,10 @@ function assigneeUserNames(ids) {
 
 /* ヘッダーメニューのサブメニュー（名称は製品の言語パックに合わせる） */
 const HEADER_MENUS = {
-  /* 帳票設定の子は2項目（帳票タイプ設定／業務シーン設定） */
+  /* 帳票設定の子は2項目（帳票タイプ設定／業務区分設定） */
   bill: { label: '帳票設定', items: [
     { id: 'ticketDetail', label: '帳票タイプ設定', menuNode: 'settings-type' },
-    { id: 'bizScenes', label: '業務シーン設定', menuNode: 'settings-scenes' },
+    { id: 'bizScenes', label: '業務区分設定', menuNode: 'settings-scenes' },
   ] },
   /* 利用設定の子（製品 5 項目） */
   usage: { label: '利用設定', items: [
@@ -1782,7 +1782,7 @@ const state = {
   groupPerPage: 10,
   groupForm: null,                // グループ作成／編集 { mode, id, name, desc, userIds[], permIds[] }
   groupMenu: null,                // グループ行の ⋯ メニュー
-  upBiz: 'b1',                    // アップロード画面：帳票業務シーン（既定ユーザー u2 がアップロード可）
+  upBiz: 'b1',                    // アップロード画面：帳票業務区分（既定ユーザー u2 がアップロード可）
   uploads: [],                    // アップロード済ファイル（モック。7日で自動クリア想定）
   upSourceTab: 'manual',          // 手動アップロード／自動取込
   upPicked: {},
@@ -1791,9 +1791,9 @@ const state = {
   dragOver: false,
   pvId: null,                     // ページプレビュー対象アップロード id
   dlMenu: null,                   // ダウンロード形式メニューを開いているファイルID
-  sceneId: null,                  // 業務シーン設定で選択中の業務シーン
-  sceneStep: 1,                   // 業務シーン編集のステップ（1=AI分類設定 / 2=効果テスト）
-  sceneMenu: null,                // 業務シーン行の ⋯ メニューを開いているID
+  sceneId: null,                  // 業務区分設定で選択中の業務区分
+  sceneStep: 1,                   // 業務区分編集のステップ（1=AI分類設定 / 2=効果テスト）
+  sceneMenu: null,                // 業務区分行の ⋯ メニューを開いているID
   scenePick: false,               // 「帳票追加」ピッカーを開いているか
   sceneRename: null,              // { id, value } 名称変更ダイアログ
   typeId: 'T1',                   // 帳票タイプ画面で選択中のタイプ
@@ -1851,7 +1851,7 @@ const state = {
   q: '',
   open: {},                       // ツリー（ノード）の開閉
   treeOpen: true,                 // ファイルツリーパネル自体の開閉
-  treeView: 'biz-cat',            // 業務シーン → 帳票タイプ（ファイルは右表）
+  treeView: 'biz-cat',            // 業務区分 → 帳票タイプ（ファイルは右表）
   treeFolders: [],                // 互換用（構造は BUSINESS/CATEGORY を正とする）
   fileFolder: {},                 // ファイルID → 所属帳票タイプID（未分類は null）
   fileOrder: {},                  // ファイルID → 同カテゴリ内の並び順
@@ -1920,7 +1920,7 @@ const day = (s) => (s ? s.slice(0, 10) : '');
 const unesc = (s) => { const d = document.createElement('div'); d.innerHTML = s; return d.textContent; };
 const arrEq = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
-/** 選択中の業務シーンに紐づく帳票タイプ（自動判別・手動変更の候補） */
+/** 選択中の業務区分に紐づく帳票タイプ（自動判別・手動変更の候補） */
 function layoutsForBiz(bizId) {
   const biz = bizId || state.upBiz;
   return savedTemplates().filter((l) => {
@@ -1938,7 +1938,7 @@ function startClassifying(created) {
       if (ids.includes(u.id) && u.status === 'classifying') {
         const candidates = layoutsForBiz(state.upBiz);
         if (candidates.length && !candidates.some((l) => l.id === u.layout)) {
-          u.layout = candidates[0].id;                 // 業務シーン外の推定は候補先頭へ寄せる
+          u.layout = candidates[0].id;                 // 業務区分外の推定は候補先頭へ寄せる
         }
         const needsConfirm = ids.indexOf(u.id) % 3 === 0;
         u.status = needsConfirm ? 'needs_confirm' : 'waiting';
@@ -2052,7 +2052,7 @@ function addUploadedFiles(items) {
   if (!items.length) return;
   ensureUpBizAllowed();
   if (!canUploadBiz(state.upBiz)) {
-    toast('この業務シーンへのアップロード権限がありません');
+    toast('この業務区分へのアップロード権限がありません');
     return;
   }
   const created = items.map(([name, size]) => makeUpload(name, size));
@@ -2119,9 +2119,9 @@ const inTenant = (f) => tenantOfFile(f);
 /* ====================== 4. ツリー（自動生成）とノード判定 ====================== */
 
 /** 表示次元に応じてツリーを組み立てる
- *  - biz-cat: 業務シーン → 帳票タイプ → ファイル
+ *  - biz-cat: 業務区分 → 帳票タイプ → ファイル
  *  - cat:     帳票タイプ → ファイル
- * 業務シーン名・帳票タイプ名はマスタ固定（ツリーでは改名不可）。ファイル名のみ改名可。
+ * 業務区分名・帳票タイプ名はマスタ固定（ツリーでは改名不可）。ファイル名のみ改名可。
  * 同階層はドラッグで並び替え可能。
  */
 const TREE_MAX_DEPTH = 3;
@@ -2240,12 +2240,12 @@ function inNode(file, node) {
 
 /** 互換：自由フォルダ追加はデモでは無効（マスタ階層のみ） */
 function addTreeFolder() {
-  toast('業務シーン・帳票タイプはマスタで管理します');
+  toast('業務区分・帳票タイプはマスタで管理します');
   return null;
 }
 
 function deleteTreeFolder() {
-  toast('業務シーン・帳票タイプはツリーから削除できません');
+  toast('業務区分・帳票タイプはツリーから削除できません');
 }
 
 function moveTreeFolder() {
@@ -2257,7 +2257,7 @@ function moveTreeFolder() {
 function moveFileToFolder(fileId, folderId) {
   ensureTreeSeeded();
   if (folderId && !byId(CATEGORY, folderId)) {
-    /* 業務シーンへドロップされた場合は先頭カテゴリへ */
+    /* 業務区分へドロップされた場合は先頭カテゴリへ */
     const cats = CATEGORY.filter((c) => c.business === folderId).sort((a, b) => a.order - b.order);
     if (!cats.length) return false;
     folderId = cats[0].id;
@@ -2442,7 +2442,7 @@ function activeFilterChips() {
   const F = state.filters, chips = [];
   const push = (k, label, val) => chips.push({ k, label, val });
   if (F.status) push('status', 'ステータス', STATUS[F.status] ? STATUS[F.status].label : F.status);
-  if (F.biz) push('biz', '業務シーン', dispBiz(F.biz));
+  if (F.biz) push('biz', '業務区分', dispBiz(F.biz));
   if (F.layout) push('layout', '帳票タイプ', dispLayout(F.layout));
   if (F.intake) push('intake', '取込', F.intake === 'auto' ? '自動' : '手動');
   if (F.createdBy) push('createdBy', '作成者', F.createdBy === 'auto' ? '—' : userName(F.createdBy));
@@ -2504,7 +2504,7 @@ function renderTree() {
         || ((state.activeNode.type === 'biz' || state.activeNode.type === 'cat') && n.type === 'folder' && state.activeNode.id === n.id);
       const ni = treeIcon(n.type === 'file' ? 'document' : 'folder', opened);
       const fullName = nodeLabel(n);
-      /* フォルダ（業務シーン・帳票タイプ）＝権限の単位。名称変更と権限設定を置く */
+      /* フォルダ（業務区分・帳票タイプ）＝権限の単位。名称変更と権限設定を置く */
       const ops = (n.type === 'biz' || n.type === 'cat') && canRenameTree()
         ? [`<button class="redo" title="名称を変更" data-rename="1"><span class="ico i-edit"></span></button>`]
         : [];
@@ -2532,7 +2532,7 @@ function renderTreePanel() {
   <section class="treepanel ${open ? 'open' : ''}" id="treePanel">
     <div class="treepanel-head">
       <div class="tree-view-pills" id="treeView" role="tablist" aria-label="表示次元">
-        <button type="button" role="tab" class="tree-view-pill ${view === 'biz-cat' ? 'on' : ''}" data-treeview="biz-cat" aria-selected="${view === 'biz-cat'}" title="業務シーン → 帳票タイプ">業務シーン</button>
+        <button type="button" role="tab" class="tree-view-pill ${view === 'biz-cat' ? 'on' : ''}" data-treeview="biz-cat" aria-selected="${view === 'biz-cat'}" title="業務区分 → 帳票タイプ">業務区分</button>
         <button type="button" role="tab" class="tree-view-pill ${view === 'cat' ? 'on' : ''}" data-treeview="cat" aria-selected="${view === 'cat'}" title="帳票タイプ">帳票タイプ</button>
       </div>
       <div class="tree-tools-row">
@@ -3307,7 +3307,7 @@ function renderFilters() {
   const orgOpts = groupOptsWithDepth()
     .filter(([gid]) => orgScope.has(gid))
     .map(([gid, name, , depth]) => [gid, '　'.repeat(depth) + name]);
-  /* 業務シーンが選ばれているときは、その配下のタイプだけを候補に出す */
+  /* 業務区分が選ばれているときは、その配下のタイプだけを候補に出す */
   const selectedBiz = F.biz || [];
   const layouts = LAYOUT
     .filter((l) => {
@@ -3330,7 +3330,7 @@ function renderFilters() {
           <div class="field"><span class="lbl">帳票タイプ</span>${fselect('layout', '選択してください', layouts, F.layout)}</div>
         </div>
         ${open ? `<div class="result-filter-row result-advanced-row" id="resultAdvanced">
-          <div class="field"><span class="lbl">業務シーン</span>${fselect('biz', '選択してください', bizOpts, F.biz)}</div>
+          <div class="field"><span class="lbl">業務区分</span>${fselect('biz', '選択してください', bizOpts, F.biz)}</div>
           <div class="field"><span class="lbl">取込</span>${fselect('intake', '選択してください', [['manual','手動'],['auto','自動']], F.intake)}</div>
           <div class="field"><span class="lbl">組織</span>${fselect('organization', '選択してください', orgOpts, F.organization)}</div>
           <div class="field"><span class="lbl">作成者</span>${fselect('createdBy', '選択してください', creators, F.createdBy)}</div>
@@ -3457,7 +3457,7 @@ function renderTable() {
       <thead><tr>
         <th class="col-pick"><input type="checkbox" class="cb" data-pickall="1" aria-label="このページを全選択" ${rows.length && rows.every((f) => state.picked[f.id]) ? 'checked' : ''} /></th>
         <th data-sort="name" class="col-name" style="cursor:pointer">ファイル名${arrow('name')}</th>
-        ${th('biz', '業務シーン', 'class="col-biz"')}
+        ${th('biz', '業務区分', 'class="col-biz"')}
         ${th('organization', '組織', 'class="col-org"')}
         ${th('layout', '帳票タイプ', 'class="col-type"')}
         ${th('size', 'ファイルサイズ', 'class="col-size"')}
@@ -3488,9 +3488,9 @@ const TABS_DEF = {
   home: { id: 'home', label: 'ホーム', route: 'home' },
   upload: { id: 'upload', label: '新規アップロード', route: 'upload' },
   result: { id: 'result', label: '読取結果一覧', route: 'result' },
-  /* 入口＝左リスト＋右 Step1（業務シーン設定と同じ構成） */
+  /* 入口＝左リスト＋右 Step1（業務区分設定と同じ構成） */
   ticketDetail: { id: 'ticketDetail', label: '帳票タイプ設定', route: 'ticketDetail' },
-  bizScenes: { id: 'bizScenes', label: '業務シーン設定', route: 'bizScenes' },
+  bizScenes: { id: 'bizScenes', label: '業務区分設定', route: 'bizScenes' },
   permissions: { id: 'permissions', label: '帳票権限管理', route: 'permissions' },
   users: { id: 'users', label: 'ユーザー管理', route: 'users' },
   roles: { id: 'roles', label: '権限設定', route: 'roles' },
@@ -4886,7 +4886,7 @@ function stableHash(value) {
   return String(value || '').split('').reduce((n, ch) => ((n * 31) + ch.charCodeAt(0)) >>> 0, 0);
 }
 
-/** 業務シーンの直接的なデータ権限組織。親組織を子へ過剰展開しない。 */
+/** 業務区分の直接的なデータ権限組織。親組織を子へ過剰展開しない。 */
 function sceneSourceOrganizationIds(scene) {
   const groups = [...new Set((((scene || {}).departmentIds) || []).map((id) => byId(GROUPS, id)).filter(Boolean))];
   const departments = groups.filter((g) => !g.root).map((g) => g.id);
@@ -5376,7 +5376,7 @@ function deleteOrganization(id) {
  const org=byId(GROUPS,id);if(!org||org.root)return false;
  const ids=new Set([id,...groupDescendantIds(id)]);
  const usedScenes=BIZ_SCENES.filter(sc=>(sc.departmentIds||[]).some(gid=>ids.has(gid)));
- if(usedScenes.length){const names=usedScenes.map(s=>s.name).slice(0,5).join('、');toast(`この組織は業務シーンで使用されています（${names}）。関連設定を解除してから削除してください。`,'error');return false;}
+ if(usedScenes.length){const names=usedScenes.map(s=>s.name).slice(0,5).join('、');toast(`この組織は業務区分で使用されています（${names}）。関連設定を解除してから削除してください。`,'error');return false;}
  const users=new Set(GROUPS.filter(g=>ids.has(g.id)).flatMap(g=>g.userIds||[]));
  for(let i=ENT_USERS.length-1;i>=0;i--)if(users.has(ENT_USERS[i].uid))ENT_USERS.splice(i,1);
  for(let i=USERS.length-1;i>=0;i--)if(users.has(USERS[i].id))USERS.splice(i,1);
@@ -5526,7 +5526,7 @@ function logActionLabel(value, source) {
   if (/変更$/.test(v)) return '変更';
   return LOG_ACTION_LABELS[v] || v || '';
 }
-function logFunctions() {return ['新規アップロード','読取結果一覧','帳票タイプ設定','業務シーン設定','辞書登録','ユーザー管理','権限設定','セキュリティ設定','ログ設定','自動取込設定'];}
+function logFunctions() {return ['新規アップロード','読取結果一覧','帳票タイプ設定','業務区分設定','辞書登録','ユーザー管理','権限設定','セキュリティ設定','ログ設定','自動取込設定'];}
 function logRows() {
  const auth = state.logTab !== 'operation';
  const filter = state.logApplied || {};
@@ -5833,7 +5833,7 @@ function renderDictDialogs() {
  *  ② パス直下の帳票タイプ別フォルダごとに、フォルダ名・ファイル名パターン・
  *     自動取込の ON/OFF を持つ
  *  ③ 二重取込防止は内容ハッシュ（SHA-256）で常時有効。失敗時の再実行は全パス共通
- *  業務シーンは選ばせない（帳票タイプ→業務シーンは従属なので導出できる）。 */
+ *  業務区分は選ばせない（帳票タイプ→業務区分は従属なので導出できる）。 */
 const WATCH_SOURCE_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'heic', 'zip']);
 const WATCH_INNER_EXTENSIONS = Object.freeze(['pdf', 'jpg', 'jpeg', 'png', 'heic']);
 const WATCH_DEFAULT_PATTERN = WATCH_SOURCE_EXTENSIONS.map((ext) => '*.' + ext).join(',');
@@ -5921,7 +5921,7 @@ const watchSelect = (key, opts, cur, disabled) => `<select class="fld" data-wf="
 const watchToggle = (key, on) => `<button type="button" class="tgl${on ? '' : ' off'}" data-wf-toggle="${key}" role="switch" aria-label="自動取込を有効にする" aria-checked="${on}"><span class="tgl-knob"></span></button>`;
 const watchRow = (label, inner, wide, off) => `<div class="wf${off ? ' is-off' : ''}"><span class="wf-label">${label}</span><div class="wf-ctl${wide ? ' wide' : ''}">${inner}</div></div>`;
 
-/** 自動取込設定。組織フォルダーで対象範囲を決め、選択した業務シーン内でAI分類する。 */
+/** 自動取込設定。組織フォルダーで対象範囲を決め、選択した業務区分内でAI分類する。 */
 const watchPathDisplay = (value) => String(value || '').replace(/[¥￥]/g, '\\');
 const watchPathValue = (value) => String(value || '').replace(/[¥￥]/g, '\\');
 function watchDeptScenes(groupId) {
@@ -6215,13 +6215,13 @@ function watchValidateSettings() {
   for (let i = 0; i < configured.length; i++) {
     const folders = new Set(watchDeptEffectiveFolders(configured[i]));
     if (configured.slice(i + 1).some((dept) => watchDeptEffectiveFolders(dept).some((folder) => folders.has(folder)))) {
-      return '同じフォルダーが複数の業務シーンに重複して設定されています';
+      return '同じフォルダーが複数の業務区分に重複して設定されています';
     }
   }
   const depts=configured.filter(d=>d.on),usedExact=new Set();
   for(const d of depts){
     const sc=byId(BIZ_SCENES,(d.sceneIds||[])[0]);
-    if(!sc)return '業務シーンを選択してください';
+    if(!sc)return '業務区分を選択してください';
     const sceneFolders=watchDeptFolders(d);
     for(let i=0;i<sceneFolders.length;i++){
       const raw=sceneFolders[i];
@@ -6265,7 +6265,7 @@ function watchResolveFile(relativePath, aiCategoryId) {
   });
   if(!dept)return {error:'組織フォルダーが未設定のため未取込（スキャン範囲外）',skipped:true,source:relativePath};
   const gid=watchFolderDepartment(dept,matchedFolder);
-  if(!watchDeptCategories(dept).some(c=>c.id===aiCategoryId))return {error:'組織の業務シーン内で帳票タイプを判別できません',departmentId:gid,source:relativePath};
+  if(!watchDeptCategories(dept).some(c=>c.id===aiCategoryId))return {error:'組織の業務区分内で帳票タイプを判別できません',departmentId:gid,source:relativePath};
   return {departmentId:gid,categoryId:aiCategoryId,archiveRelativePath:segments.join('\\'),dedupScope:gid+'|'+aiCategoryId};
 }
 
@@ -6330,9 +6330,9 @@ function renderWatch() {
       <div class="watch-path-field"><span class="watch-field-caption"><i class="req">*</i>処理後パス（分離先） <span class="info-i" data-tip="監視パスとは別の場所に設定します。処理後ファイルは元の相対フォルダー構成を保ったまま保存します。">i</span><span class="watch-path-valid ${x.moveVerified?'is-valid':''}">${x.moveVerified?'有効':''}</span></span><div class="watch-path-control"><input class="fld mono" data-wroot-move="${root.id}" value="${esc(watchPathDisplay(root.moveTo))}" placeholder="処理後パスを入力してください" /><button type="button" class="btn primary sm" data-wroot-test="move">接続テスト</button></div></div>
     </div></fieldset></section>
   <fieldset class="watch-body" ${x.on?'':'disabled'} aria-label="自動取込設定">
-    <section class="watch-sec"><h3 class="watch-sec-head">業務シーン別取込設定</h3>
-    <p class="watch-sec-desc">業務シーンごとにデータ権限組織と帳票タイプを自動表示し、親フォルダを選択すると、配下のすべてのフォルダが対象になります。</p>
-    <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務シーン設定を開く">業務シーン <span aria-hidden="true">↗</span></a>':'業務シーン'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ（子フォルダを含む） <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
+    <section class="watch-sec"><h3 class="watch-sec-head">業務区分別取込設定</h3>
+    <p class="watch-sec-desc">業務区分ごとにデータ権限組織と帳票タイプを自動表示し、親フォルダを選択すると、配下のすべてのフォルダが対象になります。</p>
+    <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務区分設定を開く">業務区分 <span aria-hidden="true">↗</span></a>':'業務区分'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ（子フォルダを含む） <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
     <section class="watch-sec"><h3 class="watch-sec-head">取込・再試行設定</h3><p class="watch-sec-desc">実行間隔ごとにフォルダーを確認し、アップロード失敗時のみ再試行します。</p><div class="watch-setting-rows">${row('実行間隔',`<div class="watch-inline"><input class="fld" type="number" min="1" max="9999" data-wf="retryGap" value="${esc(x.retryGap)}" /><select class="fld" data-wf="retryUnit"><option ${(!x.retryUnit||x.retryUnit==='分')?'selected':''}>分</option><option ${x.retryUnit==='時間'?'selected':''}>時間</option><option ${x.retryUnit==='日'?'selected':''}>日</option><option ${x.retryUnit==='週'?'selected':''}>週</option></select></div>`)}${row('アップロード再試行',`<div class="watch-inline"><input class="fld" type="number" min="0" max="10" data-wf="retry" value="${esc(x.retry)}" /><span>回</span></div>`)}</div></section>
   </fieldset><div class="cfg-actions watch-actions"><button type="button" class="btn" data-watchclose="1">閉じる</button><button type="button" class="btn primary" data-watchsave="1">保存</button></div>${state.watchSaveConfirm?`<div class="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="watchConfirmTitle" style="width:min(560px,94vw)"><div class="modal-head"><b id="watchConfirmTitle">設定の確認</b></div><div class="watch-confirm-body"><p class="watch-confirm-intro">未設定の項目があります。設定を確認してください。</p>${state.watchSaveConfirm.folders.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">未割当のフォルダー</div><ul>${state.watchSaveConfirm.folders.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}${state.watchSaveConfirm.scenes.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">フォルダーが未設定の業務区分</div><ul>${state.watchSaveConfirm.scenes.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}<p class="watch-confirm-question">このまま保存しますか？</p></div><div class="modal-foot"><span class="spacer"></span><button class="btn" data-watch-confirm-cancel>閉じる</button><button class="btn primary" data-watch-confirm-save>保存</button></div></div></div>`:''}</div>`;
 }
@@ -6438,8 +6438,8 @@ function bindWatchDepartments() {
     const targets=watchFolderSelectionTargets(cb.value);
     const used=WATCH.departments.filter((x)=>x.id!==id).flatMap(watchDeptFolders);
     const result=watchFolderSelectionToggle(watchDeptFolders(d),cb.value,cb.checked,used);
-    if(cb.checked&&result.skipped===targets.length){ cb.checked=false; toast('このフォルダーは他の業務シーンで使用中です','error'); render(); return; }
-    if(result.skipped)toast('他の業務シーンで使用中のフォルダーは選択されませんでした','error');
+    if(cb.checked&&result.skipped===targets.length){ cb.checked=false; toast('このフォルダーは他の業務区分で使用中です','error'); render(); return; }
+    if(result.skipped)toast('他の業務区分で使用中のフォルダーは選択されませんでした','error');
     watchSetFolders(d,result.folders);
     if(!d.folders.length) WATCH.departments=WATCH.departments.filter((x)=>x!==d);
     else watchDeptSync(d);
@@ -6594,7 +6594,7 @@ function sceneFormPicker(sc) {
       ? list.map((f) => {
         const on = selected.has(f.id);
         const owner = sceneOwnerOfForm(f.id, sc.id);
-        return `<button type="button" class="sc-pick-row${on ? ' is-selected' : ''}${owner ? ' is-used' : ''}" data-pickform="${f.id}" aria-pressed="${on}" ${owner ? `disabled title="他の業務シーンで使用中：${esc(owner.name)}"` : ''}><span class="pf-name">${esc(f.name)}</span>${owner ? '<span class="sc-pick-used">他の業務シーンで使用中</span>' : ''}<span class="pick-check${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
+        return `<button type="button" class="sc-pick-row${on ? ' is-selected' : ''}${owner ? ' is-used' : ''}" data-pickform="${f.id}" aria-pressed="${on}" ${owner ? `disabled title="他の業務区分で使用中：${esc(owner.name)}"` : ''}><span class="pf-name">${esc(f.name)}</span>${owner ? '<span class="sc-pick-used">他の業務区分で使用中</span>' : ''}<span class="pick-check${on ? ' on' : ''}" aria-hidden="true"></span></button>`;
       }).join('')
       : '<p class="muted center">該当する帳票がありません</p>')
     + '</div>'
@@ -6605,17 +6605,17 @@ function sceneOwnerOfForm(formId, excludeSceneId) {
   return BIZ_SCENES.find((scene) => scene.id !== excludeSceneId && (scene.formIds || []).includes(formId)) || null;
 }
 
-/** 業務シーンの名称変更ダイアログ */
+/** 業務区分の名称変更ダイアログ */
 function sceneRenameDialog() {
   const r = state.sceneRename;
   return '<div class="modal-back" id="scRenameBack"><div class="modal sc-picker">'
-    + '<div class="modal-head"><b>業務シーン名称変更</b><span class="spacer"></span><button class="icon-btn" id="scRenameClose"><span class="ico i-close"></span></button></div>'
-    + `<div class="sc-pick-search search-wrap"><input id="scRenameInput" value="${esc(r.value)}" placeholder="業務シーン名を入力してください" /></div>`
+    + '<div class="modal-head"><b>業務区分名称変更</b><span class="spacer"></span><button class="icon-btn" id="scRenameClose"><span class="ico i-close"></span></button></div>'
+    + `<div class="sc-pick-search search-wrap"><input id="scRenameInput" value="${esc(r.value)}" placeholder="業務区分名を入力してください" /></div>`
     + '<div class="modal-foot"><span class="spacer"></span><button class="btn" id="scRenameCancel">キャンセル</button><button class="btn primary" id="scRenameOk">保存</button></div>'
     + '</div></div>';
 }
 
-/** 業務シーンの編集（① AI分類設定 → ② 効果テスト／原型 ClassificationWizardPage 準拠） */
+/** 業務区分の編集（① AI分類設定 → ② 効果テスト／原型 ClassificationWizardPage 準拠） */
 function sceneForLayout(layoutId) {
  const layout=byId(LAYOUT,layoutId);
  const type=TICKET_TYPES.find(t=>layoutIdOfTicketType(t)===layoutId);
@@ -6677,9 +6677,9 @@ function sceneEditor(sc) {
 
   const left = stepNo === 1
     ? '<div class="wiz-pane">'
-    + `<div class="wiz-field"><span class="wl">業務シーン ID</span><div class="wv code">${esc(sc.sceneId)}</div></div>`
-    + `<label class="wiz-field"><span class="wl req">業務シーン名</span><input class="fld w100" id="scName" value="${esc(sc.name)}" /></label>`
-    + `<label class="wiz-field"><span class="wl">業務シーンの説明</span><input class="fld w100" id="scDesc" placeholder="業務シーンの説明を入力してください" value="${esc(sc.desc || '')}" /></label>`
+    + `<div class="wiz-field"><span class="wl">業務区分 ID</span><div class="wv code">${esc(sc.sceneId)}</div></div>`
+    + `<label class="wiz-field"><span class="wl req">業務区分名</span><input class="fld w100" id="scName" value="${esc(sc.name)}" /></label>`
+    + `<label class="wiz-field"><span class="wl">業務区分の説明</span><input class="fld w100" id="scDesc" placeholder="業務区分の説明を入力してください" value="${esc(sc.desc || '')}" /></label>`
     + renderSceneAccess(sc)
     + '</div>'
     : sceneTestPane(sc);
@@ -6697,7 +6697,7 @@ function sceneEditor(sc) {
     + (state.sceneRename ? sceneRenameDialog() : '');
 }
 
-/** 業務シーン設定（左：業務シーン一覧／右：選択時のみ編集） */
+/** 業務区分設定（左：業務区分一覧／右：選択時のみ編集） */
 function renderBizScenes() {
   const q = (cfgState.sceneQ || '').toLowerCase();
   const list = BIZ_SCENES.filter((b) => !q || b.name.toLowerCase().includes(q));
@@ -6716,10 +6716,10 @@ function renderBizScenes() {
 
   return '<div class="typedetail nl-classify">'
     + '<aside class="type-list">'
-    + '<h2 class="type-list-title">業務シーン設定</h2>'
+    + '<h2 class="type-list-title">業務区分設定</h2>'
     + '<div class="type-list-tools">'
-    + '<div class="type-search search-wrap"><input id="sceneQ" placeholder="業務シーンを検索" value="' + esc(cfgState.sceneQ || '') + '" /><span class="mag ico i-view"></span></div>'
-    + '<button class="btn primary block" id="sceneAdd">+ 業務シーン追加</button>'
+    + '<div class="type-search search-wrap"><input id="sceneQ" placeholder="業務区分を検索" value="' + esc(cfgState.sceneQ || '') + '" /><span class="mag ico i-view"></span></div>'
+    + '<button class="btn primary block" id="sceneAdd">+ 業務区分追加</button>'
     + '</div>'
     + '<div class="type-items">' + (items || '<p class="muted" style="padding:10px">該当なし</p>') + '</div>'
     + '</aside>'
@@ -6727,11 +6727,11 @@ function renderBizScenes() {
     + '</div>';
 }
 
-/** ① の必須チェック（業務シーン名のみ。データ権限は帳票タイプ側で管理） */
+/** ① の必須チェック（業務区分名のみ。データ権限は帳票タイプ側で管理） */
 function validateSceneStep1(sc) {
   if (!sc) return false;
-  if (!(sc.name || '').trim()) { toast('業務シーン名を入力してください'); return false; }
-  if (sceneNameExists(sc.name, sc.id)) { toast('同じ名前の業務シーンが既に存在します','error'); return false; }
+  if (!(sc.name || '').trim()) { toast('業務区分名を入力してください'); return false; }
+  if (sceneNameExists(sc.name, sc.id)) { toast('同じ名前の業務区分が既に存在します','error'); return false; }
   if (!(sc.departmentIds||[]).length) { toast('データ権限組織を選択してください'); return false; }
   for (const fid of (sc.formIds || [])) {
     const owner = BIZ_SCENES.find((other) => other.id !== sc.id && (other.formIds || []).includes(fid));
@@ -6827,7 +6827,7 @@ function setSceneTestFile(fileOrName, size) {
   render();
 }
 
-/** 業務シーン設定のイベント */
+/** 業務区分設定のイベント */
 function bindBizScenes() {
   const q = $('#sceneQ');
   if (q) { q.oninput = () => { cfgState.sceneQ = q.value; }; q.onchange = () => render(); q.onkeydown = (e) => { if (e.key === 'Enter') render(); }; }
@@ -6874,15 +6874,15 @@ function bindBizScenes() {
       delete SCENE_TESTS[id];
       if (state.sceneId === id) { state.sceneId = null; state.sceneStep = 1; }
       state.sceneMenu = null;
-      render(); toast('業務シーンを削除しました');
+      render(); toast('業務区分を削除しました');
     };
   });
   const add = $('#sceneAdd');
   if (add) add.onclick = () => {
     if (!canReachMenu('settings-scenes-add')) return;
     cfgState.sceneQ = '';
-    let newSceneName = '新規業務シーン'; let newSceneSeq = 1;
-    while (sceneNameExists(newSceneName)) { newSceneName = `新規業務シーン_${++newSceneSeq}`; }
+    let newSceneName = '新規業務区分'; let newSceneSeq = 1;
+    while (sceneNameExists(newSceneName)) { newSceneName = `新規業務区分_${++newSceneSeq}`; }
     const ns = {
       id: 'cls-' + Date.now(), name: newSceneName,
       sceneId: String(2077224056968261700 + BIZ_SCENES.length + 1),
@@ -6890,7 +6890,7 @@ function bindBizScenes() {
     };
     BIZ_SCENES.unshift(ns);
     state.sceneId = ns.id; state.sceneStep = 1; render();
-    toast('業務シーンを追加しました（モック）');
+    toast('業務区分を追加しました（モック）');
   };
   /* ── ウィザード ── */
   document.querySelectorAll('[data-scenestep]').forEach((b) => {
@@ -6916,7 +6916,7 @@ function bindBizScenes() {
     const i = BIZ_SCENES.findIndex((x) => x.id === id);
     if (i >= 0) BIZ_SCENES.splice(i, 1);
     delete SCENE_TESTS[id];
-    state.sceneId = null; state.sceneStep = 1; render(); toast('業務シーンを削除しました');
+    state.sceneId = null; state.sceneStep = 1; render(); toast('業務区分を削除しました');
   };
 
   /* ── 帳票追加 ── */
@@ -6936,7 +6936,7 @@ function bindBizScenes() {
       if (ids.includes(id)) { sc.formIds = ids.filter((x) => x !== id); render(); return; }
       const owner = sceneOwnerOfForm(id, sc.id);
       if (owner) { toast(`この帳票タイプは「${owner.name}」で使用されています`, 'error'); return; }
-      if (ids.length >= MAX_CLASSIFY_FORMS) { toast(`1業務シーンあたり最大${MAX_CLASSIFY_FORMS}種類までです`); return; }
+      if (ids.length >= MAX_CLASSIFY_FORMS) { toast(`1業務区分あたり最大${MAX_CLASSIFY_FORMS}種類までです`); return; }
       ids.push(id);
       render();
     };
@@ -6960,8 +6960,8 @@ function bindBizScenes() {
     const r = state.sceneRename; if (!r) return;
     const el = $('#scRenameInput');
     const v = ((el ? el.value : r.value) || '').trim();
-    if (!v) { toast('業務シーン名を入力してください'); return; }
-    if (sceneNameExists(v, r.id)) { toast('同じ名前の業務シーンが既に存在します','error'); return; }
+    if (!v) { toast('業務区分名を入力してください'); return; }
+    if (sceneNameExists(v, r.id)) { toast('同じ名前の業務区分が既に存在します','error'); return; }
     const sc = byId(BIZ_SCENES, r.id);
     if (sc) {
       sc.name = v; sc.updatedAt = nowStamp();
@@ -7017,7 +7017,7 @@ function bindBizScenes() {
     const sc = cur(); if (!sc) return;
     const nm = $('#scName'); const ds = $('#scDesc');
     if (nm) {
-      if (!nm.value.trim()) { toast('業務シーン名を入力してください'); return; }
+      if (!nm.value.trim()) { toast('業務区分名を入力してください'); return; }
       sc.name = nm.value.trim();
       const b = businessOfSceneId(sc.id);
       if (b) { b.name = sc.name; delete state.rename['biz:' + b.id]; }
@@ -7078,7 +7078,7 @@ function defaultExportCols() {
   return cols;
 }
 
-/** 帳票タイプ設定を開く（左リスト＋右 Step1。業務シーン設定と同じ構成） */
+/** 帳票タイプ設定を開く（左リスト＋右 Step1。業務区分設定と同じ構成） */
 function openTicketTypes() {
   const t = byId(TICKET_TYPES, state.typeId) || TICKET_TYPES[0];
   openTicketDetail(t ? t.id : null);
@@ -7100,7 +7100,7 @@ function openTicketDetail(typeId) {
   render();
 }
 
-/** 業務シーン設定を開く（タグ同期） */
+/** 業務区分設定を開く（タグ同期） */
 function openBizScenes(sceneId) {
   if (sceneId) state.sceneId = sceneId;
   state.sceneStep = state.sceneStep || 1;
@@ -7999,9 +7999,9 @@ function permChips(list) {
   return list.map((id) => `<span class="perm-chip ${permTargetKind(id)}">${esc(permTargetName(id))}</span>`).join('');
 }
 
-/** 帳票権限管理：上＝帳票タイプ×4操作、下＝業務シーン×アップロード */
+/** 帳票権限管理：上＝帳票タイプ×4操作、下＝業務区分×アップロード */
 function renderPermissions() {
-  /* 行＝ファイルツリーのフォルダ。業務シーンの行を編集すると配下の帳票タイプ
+  /* 行＝ファイルツリーのフォルダ。業務区分の行を編集すると配下の帳票タイプ
      すべてに同じ値が入る（帳票タイプの行で個別に上書きできる）。 */
   let no = 0;
   const cellOf = (nodeId, act) => {
@@ -8037,18 +8037,18 @@ function renderPermissions() {
     </tr>`;
   }).join('');
 
-  /* 上表：フォルダ（業務シーン → 帳票タイプ）単位で「閲覧→修正→確認」。
-   * 下表：業務シーン単位のアップロード。セルクリックで編集。メニュー権限とは別テーブル。 */
+  /* 上表：フォルダ（業務区分 → 帳票タイプ）単位で「閲覧→修正→確認」。
+   * 下表：業務区分単位のアップロード。セルクリックで編集。メニュー権限とは別テーブル。 */
   return `${cfgHeader('帳票権限管理', '')}
-  <h3 class="cfg-sub">フォルダ権限（業務シーン → 帳票タイプ）<span class="info-i" data-tip="ファイルツリーのフォルダがそのまま権限の単位です。業務シーンの行は配下の帳票タイプすべてに同じ値を書き込み、帳票タイプの行で個別に変えられます。閲覧を外すと、そのフォルダの帳票は一覧にも出ません。">i</span></h3>
+  <h3 class="cfg-sub">フォルダ権限（業務区分 → 帳票タイプ）<span class="info-i" data-tip="ファイルツリーのフォルダがそのまま権限の単位です。業務区分の行は配下の帳票タイプすべてに同じ値を書き込み、帳票タイプの行で個別に変えられます。閲覧を外すと、そのフォルダの帳票は一覧にも出ません。">i</span></h3>
   <div class="tablewrap"><table class="fp-table">
     <thead><tr><th style="width:60px">番号</th><th style="width:260px">フォルダ</th>
       ${PERM_ACTS.map((a) => `<th style="width:150px">${a.label}</th>`).join('')}
       <th style="width:90px;text-align:right">操作</th></tr></thead>
     <tbody>${rows || '<tr><td colspan="7" class="empty-cell">データなし</td></tr>'}</tbody></table></div>
-  <h3 class="cfg-sub">アップロード権限（業務シーン単位）<span class="info-i" data-tip="新規アップロード画面で選べる業務シーンは、ここに割り当てたグループ／ユーザーに限定されます。システム管理者（権限設定の R1）は表の割当に依らず全業務シーンへアップロードできます。">i</span></h3>
+  <h3 class="cfg-sub">アップロード権限（業務区分単位）<span class="info-i" data-tip="新規アップロード画面で選べる業務区分は、ここに割り当てたグループ／ユーザーに限定されます。システム管理者（権限設定の R1）は表の割当に依らず全業務区分へアップロードできます。">i</span></h3>
   <div class="tablewrap"><table>
-    <thead><tr><th style="width:60px">番号</th><th>業務シーン</th>
+    <thead><tr><th style="width:60px">番号</th><th>業務区分</th>
       <th style="width:280px">アップロード</th>
       <th style="width:90px;text-align:right">操作</th></tr></thead>
     <tbody>${upRows || '<tr><td colspan="4" class="empty-cell">データなし</td></tr>'}</tbody></table></div>
@@ -8068,8 +8068,8 @@ function permCellDialog() {
   if (mode === 'role') mode = 'group'; /* 旧データ互換 */
   c.mode = mode;
   const actLabel = isUpload ? 'アップロード' : permActLabel(c.act);
-  const actHint = isUpload ? 'この業務シーンへファイルをアップロードできる' : permActHint(c.act);
-  const targetLabel = isUpload ? '業務シーン' : isFolder ? 'フォルダ' : '帳票タイプ';
+  const actHint = isUpload ? 'この業務区分へファイルをアップロードできる' : permActHint(c.act);
+  const targetLabel = isUpload ? '業務区分' : isFolder ? 'フォルダ' : '帳票タイプ';
   const targetName = isUpload ? dispBiz(c.bizId) : isFolder ? (dispCat(c.nodeId) || dispBiz(c.nodeId)) : dispLayout(c.layoutId);
   const title = isUpload ? 'アップロード権限の設定' : isFolder ? 'フォルダ権限の設定' : '帳票権限の設定';
   /* フォルダの行は配下の帳票すべてに効く。何件に効くかを出しておく */
@@ -8230,7 +8230,7 @@ function renderHome() {
       </div>
         </div>
         <div class="home-field">
-          <span class="lbl">業務シーン</span>
+          <span class="lbl">業務区分</span>
           ${hmselect('hBiz', '選択してください', bizOpts, F.biz)}
         </div>
         <div class="home-field">
@@ -8402,7 +8402,7 @@ const CFG_NO_SIDEBAR = ['users', 'roles', 'security', 'logs', 'dictionary', 'wat
 /** 帳票設定／利用設定の左メニュー（製品の構成に合わせる） */
 function renderCfgNav() {
   const groups = [
-    { title: '帳票設定', items: [['ticketDetail', '帳票タイプ設定'], ['bizScenes', '業務シーン設定']] },
+    { title: '帳票設定', items: [['ticketDetail', '帳票タイプ設定'], ['bizScenes', '業務区分設定']] },
     /* 帳票権限管理（行列マトリクス）は廃止。データ権限は帳票タイプ側で操作组を選ぶ */
     { title: '利用設定', items: [
       ['dictionary', '辞書登録'],
@@ -8432,7 +8432,7 @@ function renderSidebarPane() {
   return `
   <aside class="panel side with-tree">
   <div class="sidenav-panel">
-      <div class="sidenav-title">読取結果一覧 <span class="info-i" data-tip="業務シーンと帳票タイプの名称を変更できます。ファイルは右の一覧に出ます">i</span></div>
+      <div class="sidenav-title">読取結果一覧 <span class="info-i" data-tip="業務区分と帳票タイプの名称を変更できます。ファイルは右の一覧に出ます">i</span></div>
     </div>
     ${renderTreePanel()}
   </aside>`;
@@ -8496,13 +8496,13 @@ function renderUpload() {
     ? allowedBiz.map((b) =>
       `<option value="${b.id}" ${b.id === state.upBiz ? 'selected' : ''}>${esc(b.name)}</option>`
     ).join('')
-    : '<option value="">アップロード可能な業務シーンがありません</option>';
+    : '<option value="">アップロード可能な業務区分がありません</option>';
 
   return `
   <div class="upload-page">
     <section class="upload-card">
       <div class="up-class-row">
-        <label class="up-class-label" for="upBizSelect">業務シーンの選択 <span class="info-i" data-tip="アップロード前に業務シーンの選択が必要です。選択できるのはアップロード権限のある業務シーンのみです。選択した業務シーンに紐づく帳票タイプの範囲で帳票を自動判別します。">i</span></label>
+        <label class="up-class-label" for="upBizSelect">業務区分の選択 <span class="info-i" data-tip="アップロード前に業務区分の選択が必要です。選択できるのはアップロード権限のある業務区分のみです。選択した業務区分に紐づく帳票タイプの範囲で帳票を自動判別します。">i</span></label>
         <select class="fld up-biz-select" id="upBizSelect"${allowedBiz.length ? '' : ' disabled'}>${bizOptions}</select>
     </div>
       ${canUp ? `<div class="dropzone nl-dropzone ${state.dragOver ? 'over' : ''}" id="dropzone">
@@ -8516,7 +8516,7 @@ function renderUpload() {
         <input type="file" id="fileInput" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.zip" hidden />
   </div>` : `<div class="dropzone nl-dropzone up-no-perm" aria-disabled="true">
     <div class="dz-title">アップロード権限がありません</div>
-    <div class="dz-note">現在のユーザーに割り当てられたアップロード権限のある業務シーンがありません。帳票権限管理でアップロード担当を設定してください。</div>
+    <div class="dz-note">現在のユーザーに割り当てられたアップロード権限のある業務区分がありません。帳票権限管理でアップロード担当を設定してください。</div>
   </div>`}
     </section>
 
@@ -8624,7 +8624,7 @@ function render() {
   const isTypeList = false;
   const isTypeDetail = route === 'ticketDetail';      // 左：タイプ一覧／右：Step1〜4
   const isCfg = ['permissions', 'users', 'roles', 'security', 'logs', 'dictionary', 'watch', 'account'].includes(route);
-  const isScene = route === 'bizScenes';        // 業務シーン設定（左：業務シーンリスト／右：ガイド or 編集）
+  const isScene = route === 'bizScenes';        // 業務区分設定（左：業務区分リスト／右：ガイド or 編集）
   const isFullPane = isTypeDetail || isScene || route === 'notices' || route === 'account';
   const noSidePane = CFG_NO_SIDEBAR.includes(route);   // 利用設定の各画面：左の設定メニューを出さず全幅で見せる
   app.dataset.page = route;
@@ -8725,7 +8725,7 @@ function bind() {
   const noticeGoto = $('#noticeGoto');
   if (noticeGoto) noticeGoto.onchange = () => { state.noticePage = Number(noticeGoto.value) || 1; render(); };
 
-  /* 業務シーンまわりの後処理（定義が無い版でも render を止めない。
+  /* 業務区分まわりの後処理（定義が無い版でも render を止めない。
      ここで例外を投げると以降のバインドが全部止まり、タブもメニューも無反応になる） */
   if (typeof applyBizButtonVisibility === 'function') applyBizButtonVisibility();
   // ツリー（ホーム／アップロード画面には存在しないため null ガードする。
@@ -8914,7 +8914,7 @@ function bindTree(treeEl) {
     if (ok) render();
   });
 
-  /* 表示次元のピル型スイッチ（左：業務シーン／右：帳票タイプ） */
+  /* 表示次元のピル型スイッチ（左：業務区分／右：帳票タイプ） */
   const applyTreeView = (next) => {
     state.treeView = next === 'cat' ? 'cat' : 'biz-cat';
     /* 表示次元に無い種別が選択中なら「すべて」へ戻す */
@@ -10477,9 +10477,9 @@ function bindCfgPages() {
         toast('削除しました');
       }
       else if (act === 'editType') { openTicketDetail(id); return; }
-      else if (act === 'addScene') { cfgState.sceneQ = ''; BIZ_SCENES.unshift({ id: 'cls-' + Date.now(), name: `新規業務シーン${BIZ_SCENES.length + 1}`, sceneId: String(2077224056968261700 + BIZ_SCENES.length + 1), desc: '', formIds: [], userIds: [], updatedAt: nowStamp() }); toast('業務シーンを追加しました（モック）'); }
+      else if (act === 'addScene') { cfgState.sceneQ = ''; BIZ_SCENES.unshift({ id: 'cls-' + Date.now(), name: `新規業務区分${BIZ_SCENES.length + 1}`, sceneId: String(2077224056968261700 + BIZ_SCENES.length + 1), desc: '', formIds: [], userIds: [], updatedAt: nowStamp() }); toast('業務区分を追加しました（モック）'); }
       else if (act === 'delScene') { BIZ_SCENES.splice(idx(BIZ_SCENES), 1); toast('削除しました'); }
-      else if (act === 'editScene') { toast('業務シーンの詳細（判別対象の帳票選択）は製品側の画面です'); return; }
+      else if (act === 'editScene') { toast('業務区分の詳細（判別対象の帳票選択）は製品側の画面です'); return; }
       render();
     };
   });
@@ -11000,7 +11000,7 @@ function bindUploadPanel() {
 function canRenameTree(uid) { return canReachMenu('settings-scenes-edit',uid); }
 function startRename(nodeEl, type, id) {
   if (!canRenameTree()) { toast('名称を変更する権限がありません','error'); return; }
-  /* ファイル＝ファイル名、フォルダ（業務シーン／帳票タイプ）＝名称を変更 */
+  /* ファイル＝ファイル名、フォルダ（業務区分／帳票タイプ）＝名称を変更 */
   const key = type + ':' + id;
   const master = type === 'file' ? dispFileName(id) : (type === 'biz' ? (byId(BUSINESS, id) || {}).name : (byId(CATEGORY, id) || {}).name);
   const current = type === 'file' ? dispFileName(id) : (type === 'biz' ? dispBiz(id) : dispCat(id));
