@@ -1929,6 +1929,11 @@ function layoutsForBiz(bizId) {
   });
 }
 
+/** 現在ユーザーがアクセスできるすべての帳票タイプ（要確認時の手動選択候補） */
+function layoutsForCurrentUser() {
+  return savedTemplates().filter((layout) => canSeeLayout(layout.id, state.currentUser));
+}
+
 /** アップロード後の自動分類（モック）：分類確定は読取結果一覧、要確認だけアップロード画面に残す。 */
 function startClassifying(created) {
   const ids = created.map((u) => u.id);
@@ -3399,13 +3404,13 @@ function renderTable() {
         <td class="col-pick"><input type="checkbox" class="cb" data-pick="${f.id}" ${state.picked[f.id] ? 'checked' : ''} aria-label="行を選択" /></td>
         <td class="name col-name"><button class="fn link" data-result-preview="${f.id}"${cellTip(dispFileName(f.id))}>${esc(dispFileName(f.id))}</button></td>
         <td class="col-biz result-biz"${cellTip((catOf(f.layout) && dispBiz(catOf(f.layout).business)) || '—')}>${esc((catOf(f.layout) && dispBiz(catOf(f.layout).business)) || '—')}</td>
-        <td class="col-org result-org"${cellTip(organizationNameOf(fileOrganizationId(f)))}>${esc(organizationNameOf(fileOrganizationId(f)))}</td>
         <td class="col-type result-type"${cellTip(dispLayout(f.layout))}>${esc(dispLayout(f.layout))}</td>
         <td class="col-size result-size"${cellTip(fmtSize(f.size))}>${fmtSize(f.size)}</td>
         <td class="col-status"><span class="st ${stCls(f.status)}"${cellTip((STATUS[f.status] || {}).label || f.status)}>${esc((STATUS[f.status] || {}).label || f.status)}${f.status === 'classifying' || f.status === 'reading' ? '<span class="spin"></span>' : ''}</span>${exportDiffBadge(f)}</td>
         <td class="col-intake">${esc(f.intake === 'auto' ? '自動' : '手動')}</td>
         <td class="col-hist hist ${histCls(f.status)}"${cellTip(hist.title)}>${hist.html}</td>
         <td class="col-user"${cellTip(f.intake === 'auto' ? '—' : userName(f.createdBy) || '—')}>${esc(f.intake === 'auto' ? '—' : userName(f.createdBy) || '—')}</td>
+        <td class="col-org result-org"${cellTip(organizationNameOf(fileOrganizationId(f)))}>${esc(organizationNameOf(fileOrganizationId(f)))}</td>
         <td class="col-user"${cellTip(processor)}>${esc(processor)}</td>
         <td class="col-dt col-created" style="white-space:nowrap;color:var(--text-2)"${cellTip(f.createdAt)}>${esc(f.createdAt)}</td>
         <td class="col-dt" style="white-space:nowrap;color:var(--text-2)"${cellTip(f.updatedAt)}>${esc(f.updatedAt)}</td>
@@ -3442,13 +3447,13 @@ function renderTable() {
         <col class="col-pick">
         <col class="col-name">
         <col class="col-biz">
-        <col class="col-org">
         <col class="col-type">
         <col class="col-size">
         <col class="col-status">
         <col class="col-intake">
         <col class="col-hist">
         <col class="col-user">
+        <col class="col-org">
         <col class="col-user">
         <col class="col-dt">
         <col class="col-dt">
@@ -3458,13 +3463,13 @@ function renderTable() {
         <th class="col-pick"><input type="checkbox" class="cb" data-pickall="1" aria-label="このページを全選択" ${rows.length && rows.every((f) => state.picked[f.id]) ? 'checked' : ''} /></th>
         <th data-sort="name" class="col-name" style="cursor:pointer">ファイル名${arrow('name')}</th>
         ${th('biz', '業務区分', 'class="col-biz"')}
-        ${th('organization', '組織', 'class="col-org"')}
         ${th('layout', '帳票タイプ', 'class="col-type"')}
         ${th('size', 'ファイルサイズ', 'class="col-size"')}
         ${th('status', 'ステータス', 'class="col-status"')}
         <th class="col-intake">取込</th>
         ${th('history', '操作・処理履歴', 'class="col-hist"')}
         ${th('createdBy', '作成者', 'class="col-user"')}
+        ${th('organization', '組織', 'class="col-org"')}
         ${th('updatedBy', '処理者', 'class="col-user"')}
         ${th('createdAt', '作成日時', 'class="col-dt col-created"')}
         ${th('updatedAt', '処理日時', 'class="col-dt"')}
@@ -5994,18 +5999,16 @@ function watchFolderDepartment(dept, folder) {
 }
 
 /** 監視ルート直下の実フォルダー（デモ用モック）。組織フォルダーで覆われていないものを検出する。 */
-/** どの組織フォルダーにも属さない「ファイルを持つフォルダー」を返す。
- *  組織が親フォルダーに一致していれば配下は対象内。
- *  子フォルダーだけが設定されている場合は、親フォルダー直下のファイルは未割当として扱う。 */
+/** どの取入設定にも割り当てられていない「ファイルを持つフォルダー」を返す。 */
 function watchUnassignedFolders() {
   const depts = ensureWatchDepartments().filter((d) => d.on).flatMap((d) => watchDeptFolders(d)).map((f) => watchFolderKey(f));
-  const covered = (path) => depts.some((d) => path === d || path.startsWith(d + '/'));
+  const covered = (path) => depts.includes(path);
   const out = [];
   const walk = (nodes, parent) => {
     (nodes || []).forEach((n) => {
       const path = parent ? parent + '/' + n.name : n.name;
       const key = watchFolderKey(path);
-      if (covered(key)) return; // 親が組織に一致していれば配下すべて対象内
+      if (covered(key)) return; // 選択されたフォルダー内のファイルだけが対象
       if (n.files) out.push({ path });
       walk(n.children, path);
     });
@@ -6084,66 +6087,28 @@ function watchDeptFolders(dept) {
   const list = Array.isArray(dept.folders) ? dept.folders : (dept.folder ? [dept.folder] : []);
   return [...new Set(list.map((x) => String(x || '').trim()).filter(Boolean))];
 }
-function watchFolderLeafPaths(nodes, parent) {
-  return (nodes || []).flatMap((node) => {
-    const path = parent ? parent + '/' + node.name : node.name;
-    return node.children && node.children.length
-      ? watchFolderLeafPaths(node.children, path)
-      : [path];
-  });
-}
 function watchFolderSelectionTargets(folder) {
-  const key = watchFolderKey(folder);
-  const find = (nodes, parent) => {
-    for (const node of nodes || []) {
-      const path = parent ? parent + '/' + node.name : node.name;
-      if (watchFolderKey(path) === key) {
-        return node.children && node.children.length
-          ? watchFolderLeafPaths(node.children, path)
-          : [path];
-      }
-      const child = find(node.children, path);
-      if (child) return child;
-    }
-    return null;
-  };
-  return find(watchBusinessFolderTree(), '') || [String(folder || '').trim()];
+  return [String(folder || '').trim()].filter(Boolean);
 }
 function watchDeptEffectiveFolders(dept) {
-  return [...new Set(watchDeptFolders(dept).flatMap(watchFolderSelectionTargets).map(watchFolderKey).filter(Boolean))];
+  return [...new Set(watchDeptFolders(dept).map(watchFolderKey).filter(Boolean))];
 }
 function watchFolderSelectionToggle(folders, folder, checked, usedFolders = []) {
   const set = new Set(folders || []);
   const key = watchFolderKey(folder);
-  const targets = watchFolderSelectionTargets(folder);
-  const isBranch = targets.length !== 1 || watchFolderKey(targets[0]) !== key;
-  const used = new Set((usedFolders || []).flatMap(watchFolderSelectionTargets).map(watchFolderKey));
+  const used = new Set((usedFolders || []).map(watchFolderKey));
   if (checked) {
-    const available = targets.filter((target) => !used.has(watchFolderKey(target)));
-    if (isBranch) [...set].filter((entry) => watchFolderRelation(entry, folder)).forEach((entry) => set.delete(entry));
-    if (isBranch && available.length === targets.length) set.add(folder);
-    else available.forEach((target) => set.add(target));
-    return { folders: [...set], skipped: targets.length - available.length };
+    if (used.has(key)) return { folders: [...set], skipped: 1 };
+    set.add(folder);
+    return { folders: [...set], skipped: 0 };
   }
-  if (isBranch) {
-    [...set].filter((entry) => watchFolderRelation(entry, folder)).forEach((entry) => set.delete(entry));
-  } else {
-    const ancestors = [...set].filter((entry) => key.startsWith(watchFolderKey(entry) + '/'));
-    if (ancestors.length) {
-      ancestors.forEach((ancestor) => {
-        set.delete(ancestor);
-        watchFolderSelectionTargets(ancestor)
-          .filter((target) => watchFolderKey(target) !== key && !used.has(watchFolderKey(target)))
-          .forEach((target) => set.add(target));
-      });
-    } else set.delete(folder);
-  }
+  [...set].filter((entry) => watchFolderKey(entry) === key).forEach((entry) => set.delete(entry));
   return { folders: [...set], skipped: 0 };
 }
 function watchFolderRelation(a, b) {
   const A = watchFolderKey(a), B = watchFolderKey(b);
   if (!A || !B) return false;
-  return A === B || A.startsWith(B + '/') || B.startsWith(A + '/');
+  return A === B;
 }
 function watchCanonicalFolder(folder) {
   const raw = String(folder || '').trim();
@@ -6188,7 +6153,9 @@ function ensureWatchDepartments() {
   ];
   WATCH.departments = samples.flatMap(([id, sceneId, businessId]) => {
     const scene = byId(BIZ_SCENES, sceneId);
-    const folder = byId(BUSINESS, businessId)?.name;
+    const businessFolder = byId(BUSINESS, businessId)?.name;
+    const categoryFolder = CATEGORY.find((category) => category.business === businessId)?.name;
+    const folder = [businessFolder, categoryFolder].filter(Boolean).join('/');
     if (!scene || !folder) return [];
     return [{ id, sceneIds: [sceneId], folders: [folder], groupId: watchFolderDepartment({ sceneIds: [sceneId] }, folder), on: true }];
   });
@@ -6266,13 +6233,14 @@ function watchValidateSettings() {
 function watchResolveFile(relativePath, aiCategoryId) {
   const segments=String(relativePath||'').split(/[\\/¥￥]+/).filter(Boolean);
   if(segments.some(s=>s==='.'||s==='..'))return {error:'監視フォルダー外のパスです'};
+  const fileFolder=segments.slice(0,-1);
   let dept=null, matchedFolder='';
   ensureWatchDepartments().forEach((d)=>{
     if(!d.on)return;
     watchDeptFolders(d).forEach((f)=>{
       const parts=String(f||'').split(/[\\/¥￥]+/).filter(Boolean);
-      const hit=parts.length>0&&parts.length<=segments.length&&parts.every((p,i)=>watchFolderKey(p)===watchFolderKey(segments[i]));
-      if(hit&&(!matchedFolder||parts.length>String(matchedFolder).split(/[\\/¥￥]+/).filter(Boolean).length)){ dept=d; matchedFolder=f; }
+      const hit=parts.length>0&&parts.length===fileFolder.length&&parts.every((p,i)=>watchFolderKey(p)===watchFolderKey(fileFolder[i]));
+      if(hit){ dept=d; matchedFolder=f; }
     });
   });
   if(!dept)return {error:'組織フォルダーが未設定のため未取込（スキャン範囲外）',skipped:true,source:relativePath};
@@ -6285,19 +6253,14 @@ function renderWatchFolderTreeMulti(nodes, parent, selected, depth, deptId, scen
   const expanded = state.watchFolderExpanded || {};
   const selectedKeys = new Set((selected || []).map(watchFolderKey));
   const usedKeys = new Set((usedFolders || []).map(watchFolderKey));
-  const isSelected = (path) => selectedKeys.has(watchFolderKey(path))
-    || [...selectedKeys].some((selectedKey) => watchFolderKey(path).startsWith(selectedKey + '/'));
+  const isSelected = (path) => selectedKeys.has(watchFolderKey(path));
   return (nodes || []).map((n) => {
     const path = parent ? parent + '/' + n.name : n.name;
     const hasKids = !!(n.children && n.children.length);
     const open = hasKids && expanded[path] !== false;
-    const targets = hasKids ? watchFolderLeafPaths(n.children, path) : [path];
-    const selectedCount = targets.filter(isSelected).length;
-    const on = targets.length > 0 && selectedCount === targets.length;
-    const indeterminate = selectedCount > 0 && selectedCount < targets.length;
-    const isUsed = hasKids
-      ? !targets.some((target) => isSelected(target) || !usedKeys.has(watchFolderKey(target)))
-      : !isSelected(path) && usedKeys.has(watchFolderKey(path));
+    const on = isSelected(path);
+    const indeterminate = false;
+    const isUsed = !on && usedKeys.has(watchFolderKey(path));
     const caret = hasKids
       ? `<button type="button" class="watch-folder-caret" data-wdept-folder-toggle="${esc(path)}" aria-label="${open ? '折りたたむ' : '展開'}">${open ? '▾' : '▸'}</button>`
       : '<span class="watch-folder-caret is-leaf" aria-hidden="true"></span>';
@@ -6338,13 +6301,13 @@ function renderWatch() {
     <section class="watch-sec"><h3 class="watch-sec-head">監視・処理後パス <span class="spacer"></span><span class="watch-master-toggle"><span class="watch-head-lab">${x.on?'有効':'無効'}</span>${watchToggle('on',x.on)}</span></h3>
     <p class="watch-sec-desc">監視パス（取込元）と処理後パス（分離先）を設定します。</p>
     <fieldset class="watch-body" ${x.on?'':'disabled'} aria-label="監視・処理後パス設定"><div class="watch-root-fields">
-      <div class="watch-path-field"><span class="watch-field-caption"><i class="req">*</i>監視パス（取込元） <span class="info-i" data-tip="テナントごとに1つ設定します。配下の全階層のファイルが対象です。">i</span><span class="watch-path-valid ${x.pathVerified?'is-valid':''}">${x.pathVerified?'有効':''}</span><span class="watch-path-loading" ${x.pathLoading?'':'hidden'}><span class="watch-loading-spinner" aria-hidden="true"></span>フォルダーを取得中…</span></span><div class="watch-path-control"><input class="fld mono" data-wroot-path="${root.id}" value="${esc(watchPathDisplay(root.path))}" placeholder="監視パスを入力してください" ${x.pathLoading?'disabled':''}/><button type="button" class="btn primary sm" data-wroot-test="path" ${x.pathLoading?'disabled':''}>${x.pathLoading?'取得中…':'接続テスト'}</button></div></div>
+      <div class="watch-path-field"><span class="watch-field-caption"><i class="req">*</i>監視パス（取込元） <span class="info-i" data-tip="テナントごとに1つ設定します。選択したフォルダー内の対象ファイルを取り込みます。">i</span><span class="watch-path-valid ${x.pathVerified?'is-valid':''}">${x.pathVerified?'有効':''}</span><span class="watch-path-loading" ${x.pathLoading?'':'hidden'}><span class="watch-loading-spinner" aria-hidden="true"></span>フォルダーを取得中…</span></span><div class="watch-path-control"><input class="fld mono" data-wroot-path="${root.id}" value="${esc(watchPathDisplay(root.path))}" placeholder="監視パスを入力してください" ${x.pathLoading?'disabled':''}/><button type="button" class="btn primary sm" data-wroot-test="path" ${x.pathLoading?'disabled':''}>${x.pathLoading?'取得中…':'接続テスト'}</button></div></div>
       <div class="watch-path-field"><span class="watch-field-caption"><i class="req">*</i>処理後パス（分離先） <span class="info-i" data-tip="監視パスとは別の場所に設定します。処理後ファイルは元の相対フォルダー構成を保ったまま保存します。">i</span><span class="watch-path-valid ${x.moveVerified?'is-valid':''}">${x.moveVerified?'有効':''}</span></span><div class="watch-path-control"><input class="fld mono" data-wroot-move="${root.id}" value="${esc(watchPathDisplay(root.moveTo))}" placeholder="処理後パスを入力してください" /><button type="button" class="btn primary sm" data-wroot-test="move">接続テスト</button></div></div>
     </div></fieldset></section>
   <fieldset class="watch-body" ${x.on?'':'disabled'} aria-label="自動取込設定">
     <section class="watch-sec"><h3 class="watch-sec-head">業務区分別取込設定</h3>
-    <p class="watch-sec-desc">業務区分ごとにデータ権限組織と帳票タイプを自動表示し、親フォルダを選択すると、配下のすべてのフォルダが対象になります。</p>
-    <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務区分設定を開く">業務区分 <span aria-hidden="true">↗</span></a>':'業務区分'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ（子フォルダを含む） <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
+    <p class="watch-sec-desc">業務区分ごとにデータ権限組織と帳票タイプを自動表示します。選択したフォルダー内の対象ファイルを取り込みます。</p>
+    <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務区分設定を開く">業務区分 <span aria-hidden="true">↗</span></a>':'業務区分'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ（子フォルダは個別選択） <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
     <section class="watch-sec"><h3 class="watch-sec-head">取込・再試行設定</h3><p class="watch-sec-desc">実行間隔ごとにフォルダーを確認し、アップロード失敗時のみ再試行します。</p><div class="watch-setting-rows">${row('実行間隔',`<div class="watch-inline"><input class="fld" type="number" min="1" max="9999" data-wf="retryGap" value="${esc(x.retryGap)}" /><select class="fld" data-wf="retryUnit"><option ${(!x.retryUnit||x.retryUnit==='分')?'selected':''}>分</option><option ${x.retryUnit==='時間'?'selected':''}>時間</option><option ${x.retryUnit==='日'?'selected':''}>日</option><option ${x.retryUnit==='週'?'selected':''}>週</option></select></div>`)}${row('アップロード再試行',`<div class="watch-inline"><input class="fld" type="number" min="0" max="10" data-wf="retry" value="${esc(x.retry)}" /><span>回</span></div>`)}</div></section>
   </fieldset><div class="cfg-actions watch-actions"><button type="button" class="btn" data-watchclose="1">閉じる</button><button type="button" class="btn primary" data-watchsave="1">保存</button></div>${state.watchSaveConfirm?`<div class="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="watchConfirmTitle" style="width:min(560px,94vw)"><div class="modal-head"><b id="watchConfirmTitle">設定の確認</b></div><div class="watch-confirm-body"><p class="watch-confirm-intro">未設定の項目があります。設定を確認してください。</p>${state.watchSaveConfirm.folders.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">未割当のフォルダー</div><ul>${state.watchSaveConfirm.folders.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}${state.watchSaveConfirm.scenes.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">フォルダーが未設定の業務区分</div><ul>${state.watchSaveConfirm.scenes.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}<p class="watch-confirm-question">このまま保存しますか？</p></div><div class="modal-foot"><span class="spacer"></span><button class="btn" data-watch-confirm-cancel>閉じる</button><button class="btn primary" data-watch-confirm-save>保存</button></div></div></div>`:''}</div>`;
 }
@@ -8474,8 +8437,7 @@ function renderUpload() {
     ? ''
     : view.map((u) => {
       const [label, cls] = stMap[u.status] || ['失敗', 'ng'];
-      const rowCandidates=layoutsForBiz(u.biz||state.upBiz);
-      const opts = rowCandidates.length ? rowCandidates : savedTemplates();
+      const opts = layoutsForCurrentUser();
       const typeDisabled = u.status === 'classifying';
       const hasLayout = opts.some((l) => l.id === u.layout);
       const typeOptions = [
@@ -10914,7 +10876,7 @@ function bindUploadPanel() {
     sel.onchange = () => {
       const u = state.uploads.find((x) => x.id === sel.dataset.uptype);
       if (!u) return;
-      u.layout = sel.value; u.auto = false;
+      u.layout = sel.value;
       u.history = `帳票タイプ「${dispLayout(u.layout)}」を選択。読取開始待ち`;
       render();
       toast(`帳票タイプを「${dispLayout(u.layout)}」に変更しました`);
