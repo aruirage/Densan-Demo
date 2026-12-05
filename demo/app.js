@@ -3409,8 +3409,8 @@ function renderTable() {
         <td class="col-status"><span class="st ${stCls(f.status)}"${cellTip((STATUS[f.status] || {}).label || f.status)}>${esc((STATUS[f.status] || {}).label || f.status)}${f.status === 'classifying' || f.status === 'reading' ? '<span class="spin"></span>' : ''}</span>${exportDiffBadge(f)}</td>
         <td class="col-intake">${esc(f.intake === 'auto' ? '自動' : '手動')}</td>
         <td class="col-hist hist ${histCls(f.status)}"${cellTip(hist.title)}>${hist.html}</td>
-        <td class="col-user"${cellTip(f.intake === 'auto' ? '—' : userName(f.createdBy) || '—')}>${esc(f.intake === 'auto' ? '—' : userName(f.createdBy) || '—')}</td>
         <td class="col-org result-org"${cellTip(organizationNameOf(fileOrganizationId(f)))}>${esc(organizationNameOf(fileOrganizationId(f)))}</td>
+        <td class="col-user"${cellTip(f.intake === 'auto' ? '—' : userName(f.createdBy) || '—')}>${esc(f.intake === 'auto' ? '—' : userName(f.createdBy) || '—')}</td>
         <td class="col-user"${cellTip(processor)}>${esc(processor)}</td>
         <td class="col-dt col-created" style="white-space:nowrap;color:var(--text-2)"${cellTip(f.createdAt)}>${esc(f.createdAt)}</td>
         <td class="col-dt" style="white-space:nowrap;color:var(--text-2)"${cellTip(f.updatedAt)}>${esc(f.updatedAt)}</td>
@@ -3452,8 +3452,8 @@ function renderTable() {
         <col class="col-status">
         <col class="col-intake">
         <col class="col-hist">
-        <col class="col-user">
         <col class="col-org">
+        <col class="col-user">
         <col class="col-user">
         <col class="col-dt">
         <col class="col-dt">
@@ -3468,8 +3468,8 @@ function renderTable() {
         ${th('status', 'ステータス', 'class="col-status"')}
         <th class="col-intake">取込</th>
         ${th('history', '操作・処理履歴', 'class="col-hist"')}
-        ${th('createdBy', '作成者', 'class="col-user"')}
         ${th('organization', '組織', 'class="col-org"')}
+        ${th('createdBy', '作成者', 'class="col-user"')}
         ${th('updatedBy', '処理者', 'class="col-user"')}
         ${th('createdAt', '作成日時', 'class="col-dt col-created"')}
         ${th('updatedAt', '処理日時', 'class="col-dt"')}
@@ -6088,21 +6088,34 @@ function watchDeptFolders(dept) {
   return [...new Set(list.map((x) => String(x || '').trim()).filter(Boolean))];
 }
 function watchFolderSelectionTargets(folder) {
-  return [String(folder || '').trim()].filter(Boolean);
+  const key = watchFolderKey(folder);
+  const find = (nodes, parent) => {
+    for (const node of nodes || []) {
+      const path = parent ? parent + '/' + node.name : node.name;
+      if (watchFolderKey(path) === key) {
+        return [path, ...watchFolderPaths(node.children || [], path)];
+      }
+      const nested = find(node.children, path);
+      if (nested) return nested;
+    }
+    return null;
+  };
+  return find(watchBusinessFolderTree(), '') || [String(folder || '').trim()].filter(Boolean);
 }
 function watchDeptEffectiveFolders(dept) {
   return [...new Set(watchDeptFolders(dept).map(watchFolderKey).filter(Boolean))];
 }
 function watchFolderSelectionToggle(folders, folder, checked, usedFolders = []) {
   const set = new Set(folders || []);
-  const key = watchFolderKey(folder);
+  const targets = watchFolderSelectionTargets(folder);
   const used = new Set((usedFolders || []).map(watchFolderKey));
   if (checked) {
-    if (used.has(key)) return { folders: [...set], skipped: 1 };
-    set.add(folder);
-    return { folders: [...set], skipped: 0 };
+    const available = targets.filter((target) => !used.has(watchFolderKey(target)));
+    available.forEach((target) => set.add(target));
+    return { folders: [...set], skipped: targets.length - available.length };
   }
-  [...set].filter((entry) => watchFolderKey(entry) === key).forEach((entry) => set.delete(entry));
+  const targetKeys = new Set(targets.map(watchFolderKey));
+  [...set].filter((entry) => targetKeys.has(watchFolderKey(entry))).forEach((entry) => set.delete(entry));
   return { folders: [...set], skipped: 0 };
 }
 function watchFolderRelation(a, b) {
@@ -6258,9 +6271,11 @@ function renderWatchFolderTreeMulti(nodes, parent, selected, depth, deptId, scen
     const path = parent ? parent + '/' + n.name : n.name;
     const hasKids = !!(n.children && n.children.length);
     const open = hasKids && expanded[path] !== false;
-    const on = isSelected(path);
-    const indeterminate = false;
-    const isUsed = !on && usedKeys.has(watchFolderKey(path));
+    const targets = watchFolderSelectionTargets(path);
+    const selectedCount = targets.filter(isSelected).length;
+    const on = targets.length > 0 && selectedCount === targets.length;
+    const indeterminate = selectedCount > 0 && selectedCount < targets.length;
+    const isUsed = targets.every((target) => usedKeys.has(watchFolderKey(target)));
     const caret = hasKids
       ? `<button type="button" class="watch-folder-caret" data-wdept-folder-toggle="${esc(path)}" aria-label="${open ? '折りたたむ' : '展開'}">${open ? '▾' : '▸'}</button>`
       : '<span class="watch-folder-caret is-leaf" aria-hidden="true"></span>';
@@ -6306,8 +6321,8 @@ function renderWatch() {
     </div></fieldset></section>
   <fieldset class="watch-body" ${x.on?'':'disabled'} aria-label="自動取込設定">
     <section class="watch-sec"><h3 class="watch-sec-head">業務区分別取込設定</h3>
-    <p class="watch-sec-desc">業務区分ごとにデータ権限組織と帳票タイプを自動表示します。選択したフォルダー内の対象ファイルを取り込みます。</p>
-    <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務区分設定を開く">業務区分 <span aria-hidden="true">↗</span></a>':'業務区分'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ（子フォルダは個別選択） <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
+    <p class="watch-sec-desc">親フォルダーを選択すると、現在の子フォルダーもチェックされます。不要な子フォルダーは個別にチェックを外せます。取込対象は、チェックされているフォルダー内のファイルです。</p>
+    <div class="watch-dept-columns"><span>${canReachPage('bizScenes')?'<a class="watch-scene-link" href="#page=bizScenes" data-watch-scene-settings title="業務区分設定を開く">業務区分 <span aria-hidden="true">↗</span></a>':'業務区分'}</span><span>帳票タイプ</span><span>データ権限組織（下位組織含む）</span><span>フォルダ <small class="watch-dept-gate-note" ${x.pathVerified&&!x.pathLoading?'hidden':''}>${x.pathLoading?'読取中':'要テスト'}</small></span></div><div class="watch-dept-scroll">${departmentCards}</div></section>
     <section class="watch-sec"><h3 class="watch-sec-head">取込・再試行設定</h3><p class="watch-sec-desc">実行間隔ごとにフォルダーを確認し、アップロード失敗時のみ再試行します。</p><div class="watch-setting-rows">${row('実行間隔',`<div class="watch-inline"><input class="fld" type="number" min="1" max="9999" data-wf="retryGap" value="${esc(x.retryGap)}" /><select class="fld" data-wf="retryUnit"><option ${(!x.retryUnit||x.retryUnit==='分')?'selected':''}>分</option><option ${x.retryUnit==='時間'?'selected':''}>時間</option><option ${x.retryUnit==='日'?'selected':''}>日</option><option ${x.retryUnit==='週'?'selected':''}>週</option></select></div>`)}${row('アップロード再試行',`<div class="watch-inline"><input class="fld" type="number" min="0" max="10" data-wf="retry" value="${esc(x.retry)}" /><span>回</span></div>`)}</div></section>
   </fieldset><div class="cfg-actions watch-actions"><button type="button" class="btn" data-watchclose="1">閉じる</button><button type="button" class="btn primary" data-watchsave="1">保存</button></div>${state.watchSaveConfirm?`<div class="modal-back"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="watchConfirmTitle" style="width:min(560px,94vw)"><div class="modal-head"><b id="watchConfirmTitle">設定の確認</b></div><div class="watch-confirm-body"><p class="watch-confirm-intro">未設定の項目があります。設定を確認してください。</p>${state.watchSaveConfirm.folders.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">未割当のフォルダー</div><ul>${state.watchSaveConfirm.folders.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}${state.watchSaveConfirm.scenes.length?`<section class="watch-confirm-group"><div class="watch-confirm-label">フォルダーが未設定の業務区分</div><ul>${state.watchSaveConfirm.scenes.map(v=>`<li>${esc(v)}</li>`).join('')}</ul><p>設定を確認してください。</p></section>`:''}<p class="watch-confirm-question">このまま保存しますか？</p></div><div class="modal-foot"><span class="spacer"></span><button class="btn" data-watch-confirm-cancel>閉じる</button><button class="btn primary" data-watch-confirm-save>保存</button></div></div></div>`:''}</div>`;
 }
